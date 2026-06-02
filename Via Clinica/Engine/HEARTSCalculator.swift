@@ -19,9 +19,16 @@ import Foundation
 
 enum HEARTSSex { case male, female }
 
+/// Origen del resultado: la tabla numérica o el cribado de condiciones previas.
+enum HEARTSRiskSource {
+    case chart                  // Estimado por las tablas WHO/ISH
+    case screening(reason: String)  // Determinado por una condición de cribado
+}
+
 struct HEARTSResult {
-    let riskPercent: Int       // Riesgo a 10 años (%)
+    let riskPercent: Int?      // Riesgo a 10 años (%). nil cuando proviene del cribado.
     let category: HEARTSCategory
+    let source: HEARTSRiskSource
 }
 
 enum HEARTSCategory: String {
@@ -41,6 +48,7 @@ enum HEARTSCategory: String {
         }
     }
 
+    // FUENTE LDL: OT PSCV 2017, Ilustración 1 (metas de compensación según RCV).
     var ldlTarget: String {
         switch self {
         case .low:                return "LDL < 130 mg/dL"
@@ -49,12 +57,8 @@ enum HEARTSCategory: String {
         }
     }
 
-    var bpTarget: String {
-        switch self {
-        case .low, .moderate:     return "PA < 140/90 mmHg"
-        case .high, .veryHigh, .critical: return "PA < 140/90 mmHg (< 130/80 con ERC+albuminuria)"
-        }
-    }
+    // Nota: la meta de PA NO depende solo de la categoría RCV, sino de la comorbilidad
+    // (Vía Clínica HTA) y la edad (≥80). Se calcula en la vista, no aquí.
 
     var followUp: String {
         switch self {
@@ -114,7 +118,8 @@ final class HEARTSCalculator {
         }
     }
 
-    // MARK: - Cálculo principal
+    // MARK: - Cálculo principal (modelo de laboratorio: con colesterol)
+    // Clave: [diabetes][sexo][fumador][edad][pas][colesterol]
 
     func calculate(
         sex: HEARTSSex,
@@ -122,42 +127,22 @@ final class HEARTSCalculator {
         smoker: Bool,
         diabetes: Bool,
         sbp: Int,
-        cholesterolMgdl: Double?   // nil → usar IMC
+        cholesterolMgdl: Double
     ) -> HEARTSResult {
         let s = sex == .male ? 1 : 0
         let k = smoker ? 1 : 0
         let a = HEARTSCalculator.ageBand(age)
         let p = HEARTSCalculator.sbpBand(sbp)
-
-        let lookupKey: Int
-        let tableValue: Int?
-
-        if let chol = cholesterolMgdl {
-            let c = HEARTSCalculator.cholBandMgdl(chol)
-            let d = diabetes ? 1 : 0
-            lookupKey = d * 100_000 + s * 10_000 + k * 1_000 + a * 100 + p * 10 + c
-            tableValue = HEARTSLookupTables.southLab[lookupKey]
-        } else {
-            // Sin colesterol → not-lab path (no usa diabetes)
-            lookupKey = s * 10_000 + k * 1_000 + a * 100 + p * 10 + 3 // IMC banda 3 default
-            tableValue = HEARTSLookupTables.southNoLab[lookupKey]
-        }
-
-        let risk = tableValue ?? 0
-
-        let category: HEARTSCategory
-        switch risk {
-        case ..<5:  category = .low
-        case 5..<10: category = .moderate
-        case 10..<20: category = .high
-        case 20..<30: category = .veryHigh
-        default:     category = .critical
-        }
-
-        return HEARTSResult(riskPercent: risk, category: category)
+        let c = HEARTSCalculator.cholBandMgdl(cholesterolMgdl)
+        let d = diabetes ? 1 : 0
+        let key = d * 100_000 + s * 10_000 + k * 1_000 + a * 100 + p * 10 + c
+        let risk = HEARTSLookupTables.southLab[key] ?? 0
+        return HEARTSResult(riskPercent: risk, category: HEARTSCalculator.categorize(risk), source: .chart)
     }
 
-    // MARK: - Sobrecarga con IMC explícito
+    // MARK: - Cálculo sin laboratorio (modelo basado en IMC)
+    // El modelo WHO/ISH sin laboratorio NO usa diabetes ni colesterol.
+    // Clave: [sexo][fumador][edad][pas][imc]
 
     func calculate(
         sex: HEARTSSex,
@@ -173,16 +158,58 @@ final class HEARTSCalculator {
         let b = HEARTSCalculator.bmiBand(bmi)
         let key = s * 10_000 + k * 1_000 + a * 100 + p * 10 + b
         let risk = HEARTSLookupTables.southNoLab[key] ?? 0
+        return HEARTSResult(riskPercent: risk, category: HEARTSCalculator.categorize(risk), source: .chart)
+    }
 
-        let category: HEARTSCategory
-        switch risk {
-        case ..<5:  category = .low
-        case 5..<10: category = .moderate
-        case 10..<20: category = .high
-        case 20..<30: category = .veryHigh
-        default:     category = .critical
+    // MARK: - Cribado de condiciones previas (antes de la tabla)
+    // FUENTE: app PAHO HEARTS, flujo de cribado para Chile (rama no-México).
+    // El orden de prioridad reproduce el wizard secuencial: la primera condición
+    // presente determina la categoría y se omite la estimación por tabla.
+    //   1. Historia de ECV establecida → Muy Alto Riesgo
+    //   2. Enfermedad renal crónica    → Alto Riesgo
+    //   3. Diabetes mellitus           → Alto Riesgo
+    // Devuelve nil si ninguna está presente (se debe estimar con la tabla).
+
+    func screen(
+        cvdHistory: Bool,
+        chronicKidneyDisease: Bool,
+        diabetes: Bool
+    ) -> HEARTSResult? {
+        if cvdHistory {
+            return HEARTSResult(
+                riskPercent: nil,
+                category: .veryHigh,
+                source: .screening(reason: "Historia de enfermedad cardiovascular (cardiopatía isquémica, enfermedad cerebrovascular o enfermedad vascular periférica).")
+            )
         }
-        return HEARTSResult(riskPercent: risk, category: category)
+        if chronicKidneyDisease {
+            return HEARTSResult(
+                riskPercent: nil,
+                category: .high,
+                source: .screening(reason: "Enfermedad renal crónica.")
+            )
+        }
+        if diabetes {
+            return HEARTSResult(
+                riskPercent: nil,
+                category: .high,
+                source: .screening(reason: "Diabetes mellitus.")
+            )
+        }
+        return nil
+    }
+
+    // MARK: - Clasificación de categoría según % de riesgo a 10 años
+    // FUENTE: umbrales de la app PAHO HEARTS (Low/Moderate/High/Very high/Critical).
+
+    static func categorize(_ risk: Int) -> HEARTSCategory {
+        switch risk {
+        case ..<5:    return .low
+        case 5..<10:  return .moderate
+        case 10..<20: return .high
+        case 20..<30: return .veryHigh
+        default:      return .critical
+        }
     }
 }
 

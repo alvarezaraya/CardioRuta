@@ -41,7 +41,7 @@ struct HomeView: View {
             Image(systemName: "heart.text.clipboard")
                 .font(.system(size: 48))
                 .foregroundStyle(.red)
-            Text("Vía Clínica PSCV")
+            Text("CardioRuta")
                 .font(.title.bold())
             Text("Apoyo a la decisión clínica en APS · Chile")
                 .font(.subheadline)

@@ -1,36 +1,24 @@
 {
-  "fill" : {
-    "automatic-gradient" : "extended-srgb:1.00000,0.21961,0.23529,1.00000",
-    "orientation" : {
-      "start" : {
-        "x" : 0.5,
-        "y" : 0
-      },
-      "stop" : {
-        "x" : 0.5,
-        "y" : 0.7
-      }
-    }
-  },
+  "fill" : "automatic",
   "groups" : [
     {
       "layers" : [
         {
           "fill-specializations" : [
             {
-              "appearance" : "dark",
+              "appearance" : "tinted",
               "value" : {
-                "solid" : "extended-srgb:1.00000,0.21961,0.23529,1.00000"
+                "solid" : "extended-gray:1.00000,1.00000"
               }
             }
           ],
-          "image-name" : "8073C8E2-EABA-4BF6-8676-D3271B1027C3.png",
-          "name" : "8073C8E2-EABA-4BF6-8676-D3271B1027C3",
+          "image-name" : "1A5B8802-FA7C-42A5-8988-27468D91F995.png",
+          "name" : "1A5B8802-FA7C-42A5-8988-27468D91F995",
           "position" : {
-            "scale" : 1,
+            "scale" : 1.3,
             "translation-in-points" : [
-              -2,
-              11.578125
+              45.0234375,
+              32.3125
             ]
           }
         }

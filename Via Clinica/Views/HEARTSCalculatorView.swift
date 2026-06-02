@@ -3,15 +3,26 @@ import SwiftUI
 // MARK: - Calculadora HEARTS / OPS — Vista nativa
 // FUENTE: PAHO/OPS HEARTS in the Americas (https://www.paho.org/cardioapp/web/)
 // Tablas WHO/ISH 2019 para la región Sur de las Américas (Chile).
+//
+// Flujo fiel a la app oficial (Chile):
+//   1. CRIBADO de condiciones previas (omiten la tabla):
+//        · Historia de ECV establecida → Muy Alto Riesgo
+//        · Enfermedad renal crónica    → Alto Riesgo
+//        · Diabetes mellitus           → Alto Riesgo
+//   2. Si ninguna está presente → estimación numérica por tabla.
 
 struct HEARTSCalculatorView: View {
     @Environment(\.dismiss) private var dismiss
 
-    // Inputs
+    // Cribado (fase 1)
+    @State private var cvdHistory: Bool = false
+    @State private var ckd: Bool = false
+    @State private var diabetes: Bool = false
+
+    // Tabla (fase 2)
     @State private var sex: HEARTSSex = .male
     @State private var age: Double = 50
     @State private var smoker: Bool = false
-    @State private var diabetes: Bool = false
     @State private var sbp: Double = 130
     @State private var hasLab: Bool = true
     @State private var cholesterol: Double = 200
@@ -23,10 +34,26 @@ struct HEARTSCalculatorView: View {
         return weight / (hm * hm)
     }
 
-    private var result: HEARTSResult {
+    /// ¿Alguna condición de cribado está activa?
+    private var screeningActive: Bool { cvdHistory || ckd || diabetes }
+
+    /// La tabla WHO/ISH solo está validada de 40 a 79 años.
+    private var isOver80: Bool { Int(age) >= 80 }
+
+    /// Resultado mostrado. `nil` cuando ≥80 años sin cribado (la tabla no aplica).
+    private var result: HEARTSResult? {
+        // Fase 1: cribado tiene prioridad y omite la tabla (aplica a cualquier edad).
+        if let screened = HEARTSCalculator.shared.screen(
+            cvdHistory: cvdHistory, chronicKidneyDisease: ckd, diabetes: diabetes
+        ) {
+            return screened
+        }
+        // ≥80 años sin cribado: la tabla no aplica.
+        guard !isOver80 else { return nil }
+        // Fase 2: estimación por tabla (diabetes ya descartada en el cribado).
         if hasLab {
             return HEARTSCalculator.shared.calculate(
-                sex: sex, age: Int(age), smoker: smoker, diabetes: diabetes,
+                sex: sex, age: Int(age), smoker: smoker, diabetes: false,
                 sbp: Int(sbp), cholesterolMgdl: cholesterol
             )
         } else {
@@ -36,16 +63,57 @@ struct HEARTSCalculatorView: View {
         }
     }
 
+    // MARK: - Metas (computadas según comorbilidad y edad)
+
+    /// Meta de PA. FUENTE: Vía Clínica HTA (metas diferenciadas) + OT PSCV 2017 (≥80).
+    private var bpGoal: String {
+        if isOver80 {
+            return "PA < 150/90 mmHg, manteniendo > 120/60 (≥80 años, OT PSCV)"
+        }
+        // Vía Clínica HTA: HTA con DM, ERC o ECV → < 130/80; solo HTA → < 140/90.
+        if cvdHistory || ckd || diabetes {
+            return "PA < 130/80 mmHg (HTA con DM, ERC o ECV)"
+        }
+        return "PA < 140/90 mmHg (HTA sin comorbilidad)"
+    }
+
+    /// Meta de HbA1c, solo si hay diabetes. Individualizada con valor sugerido.
+    /// FUENTE: OT PSCV 2017, Tabla 2 (metas en ≥65 años).
+    private var hba1cGoal: String? {
+        guard diabetes else { return nil }
+        return "HbA1c individualizada. Sugerido < 7%; en ≥65 años: 7–7,5% si autovalente, < 8% si frágil, < 8,5% si salud compleja"
+    }
+
+    /// Meta de LDL. nil cuando ≥80 sin categoría (sin estimación por tabla).
+    private var ldlGoal: String {
+        if let r = result { return r.category.ldlTarget }
+        return "LDL: individualizar según evaluación clínica"
+    }
+
+    /// Frecuencia de seguimiento. nil cuando ≥80 sin categoría.
+    private var followUpGoal: String {
+        if let r = result { return r.category.followUp }
+        return "Seguimiento según evaluación clínica"
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    inputsCard
-                    resultCard
+                    screeningCard
+                    if !screeningActive {
+                        inputsCard
+                    }
+                    if let r = result {
+                        resultCard(r)
+                    } else {
+                        over80Card
+                    }
                     meetsCard
                     sourceFooterView
                 }
                 .padding()
+                .animation(.easeInOut(duration: 0.18), value: screeningActive)
             }
             .navigationTitle("Calculadora HEARTS")
             .navigationBarTitleDisplayMode(.inline)
@@ -57,7 +125,42 @@ struct HEARTSCalculatorView: View {
         }
     }
 
-    // MARK: - Tarjeta de entradas
+    // MARK: - Tarjeta de cribado (fase 1)
+
+    private var screeningCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Cribado de condiciones previas", systemImage: "checklist")
+                .font(.headline)
+            Text("Si alguna está presente, determina el riesgo directamente y se omite la estimación por tabla.")
+                .font(.caption).foregroundStyle(.secondary)
+
+            Toggle(isOn: $cvdHistory) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Historia de enfermedad cardiovascular").font(.subheadline.weight(.medium))
+                    Text("Cardiopatía isquémica, ECV cerebrovascular o enfermedad vascular periférica → Muy Alto")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            Toggle(isOn: $ckd) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Enfermedad renal crónica").font(.subheadline.weight(.medium))
+                    Text("→ Alto Riesgo").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            Toggle(isOn: $diabetes) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Diabetes mellitus").font(.subheadline.weight(.medium))
+                    Text("→ Alto Riesgo").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    // MARK: - Tarjeta de entradas de la tabla (fase 2)
 
     private var inputsCard: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -79,10 +182,15 @@ struct HEARTSCalculatorView: View {
                 HStack {
                     Label("Edad", systemImage: "calendar").font(.subheadline.weight(.medium))
                     Spacer()
-                    Text("\(Int(age)) años").font(.subheadline.monospacedDigit())
+                    Text(isOver80 ? "≥ 80 años" : "\(Int(age)) años")
+                        .font(.subheadline.monospacedDigit())
                 }
-                Slider(value: $age, in: 40...79, step: 1)
-                Text("Rango válido: 40–79 años").font(.caption2).foregroundStyle(.secondary)
+                Slider(value: $age, in: 40...80, step: 1)
+                Text(isOver80
+                     ? "≥ 80 años: la tabla WHO/ISH no aplica (ver más abajo)."
+                     : "Tabla validada de 40 a 79 años.")
+                    .font(.caption2)
+                    .foregroundStyle(isOver80 ? .orange : .secondary)
             }
 
             Divider()
@@ -101,16 +209,10 @@ struct HEARTSCalculatorView: View {
 
             Divider()
 
-            // Factores de riesgo
-            Group {
-                Toggle(isOn: $smoker) {
-                    Label("Fumador/a actual", systemImage: "smoke")
-                        .font(.subheadline.weight(.medium))
-                }
-                Toggle(isOn: $diabetes) {
-                    Label("Diabetes mellitus", systemImage: "cross.case")
-                        .font(.subheadline.weight(.medium))
-                }
+            // Tabaquismo
+            Toggle(isOn: $smoker) {
+                Label("Fumador/a actual", systemImage: "smoke")
+                    .font(.subheadline.weight(.medium))
             }
 
             Divider()
@@ -158,8 +260,7 @@ struct HEARTSCalculatorView: View {
 
     // MARK: - Tarjeta de resultado
 
-    private var resultCard: some View {
-        let r = result
+    private func resultCard(_ r: HEARTSResult) -> some View {
         let color = riskColor(r.category)
 
         return VStack(spacing: 14) {
@@ -167,10 +268,16 @@ struct HEARTSCalculatorView: View {
             ZStack {
                 Circle().fill(color.opacity(0.15)).frame(width: 110, height: 110)
                 VStack(spacing: 2) {
-                    Text("\(r.riskPercent)%")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .foregroundStyle(color)
-                    Text("a 10 años").font(.caption).foregroundStyle(.secondary)
+                    if let percent = r.riskPercent {
+                        Text("\(percent)%")
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .foregroundStyle(color)
+                        Text("a 10 años").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .font(.system(size: 34))
+                            .foregroundStyle(color)
+                    }
                 }
             }
 
@@ -178,12 +285,24 @@ struct HEARTSCalculatorView: View {
             Text("Riesgo \(r.category.rawValue)")
                 .font(.title3.bold())
                 .foregroundStyle(color)
-            Text(r.category.thresholdLabel)
-                .font(.caption)
-                .foregroundStyle(.secondary)
 
-            // Banda de riesgo visual
-            riskBar(current: r.riskPercent)
+            switch r.source {
+            case .chart:
+                Text(r.category.thresholdLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let percent = r.riskPercent {
+                    riskBar(current: percent)
+                }
+            case .screening(let reason):
+                Text(reason)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Text("Determinado por cribado — no se usa la tabla WHO/ISH.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding()
@@ -191,19 +310,48 @@ struct HEARTSCalculatorView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
-    // MARK: - Tarjeta de metas (OT PSCV 2017)
+    // MARK: - Tarjeta de metas
+    // LDL y seguimiento: OT PSCV 2017 (por categoría RCV).
+    // PA: Vía Clínica HTA (diferenciada por comorbilidad) + OT PSCV (≥80).
+    // HbA1c: OT PSCV 2017, Tabla 2 (solo si hay diabetes).
 
     private var meetsCard: some View {
-        let r = result
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             Label("Metas según riesgo", systemImage: "checkmark.seal")
                 .font(.headline)
 
-            HEARTSGoalRow(icon: "drop.fill",       color: .indigo, text: r.category.ldlTarget)
-            HEARTSGoalRow(icon: "waveform.path.ecg", color: .pink,  text: r.category.bpTarget)
-            HEARTSGoalRow(icon: "calendar.badge.clock", color: .teal, text: r.category.followUp)
+            HEARTSGoalRow(icon: "drop.fill",        color: .indigo, text: ldlGoal)
+            HEARTSGoalRow(icon: "waveform.path.ecg", color: .pink,  text: bpGoal)
+            if let hba1c = hba1cGoal {
+                HEARTSGoalRow(icon: "percent", color: .teal, text: hba1c)
+            }
+            HEARTSGoalRow(icon: "calendar.badge.clock", color: .blue, text: followUpGoal)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    // MARK: - Tarjeta ≥80 años (la tabla no aplica)
+
+    private var over80Card: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Circle().fill(Color.orange.opacity(0.15)).frame(width: 110, height: 110)
+                Image(systemName: "person.crop.circle.badge.exclamationmark")
+                    .font(.system(size: 34))
+                    .foregroundStyle(.orange)
+            }
+            Text("Tabla no aplicable")
+                .font(.title3.bold())
+                .foregroundStyle(.orange)
+            Text("La tabla WHO/ISH solo está validada de 40 a 79 años. En personas de ≥80 años use el criterio clínico y las metas individualizadas que se indican abajo.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
         .padding()
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16))

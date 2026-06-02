@@ -8,7 +8,7 @@ struct AboutView: View {
             List {
                 // MARK: Descripción
                 Section {
-                    Text("Vía Clínica PSCV es una herramienta de apoyo a la decisión clínica para el equipo de Atención Primaria de Salud, alineada con el Programa de Salud Cardiovascular (PSCV) de Chile y la estrategia HEARTS en las Américas (OPS/OMS).")
+                    Text("CardioRuta es una herramienta de apoyo a la decisión clínica para el equipo de Atención Primaria de Salud, alineada con el Programa de Salud Cardiovascular (PSCV) de Chile y la estrategia HEARTS en las Américas (OPS/OMS).")
                         .font(.footnote)
                 } header: {
                     Text("Acerca de la app")
