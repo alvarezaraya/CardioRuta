@@ -102,7 +102,7 @@ final class DiabetesModule {
     }
 
     private func hasCardioRenalComorbidity(_ patient: Patient) -> Bool {
-        if patient.hasRecentMI || patient.hasHeartFailure { return true }
+        if patient.hasAcuteMI || patient.hasHeartFailure { return true }
         if patient.hasEstablishedCKD { return true }
         if let egfr = patient.eGFR, egfr < 60 { return true }
         return false
@@ -110,7 +110,7 @@ final class DiabetesModule {
 
     private func comorbidityProfile(patient: Patient) -> ComorbidityProfile {
         // IAM o IC tiene su propia columna (incluye AAS)
-        if patient.hasRecentMI || patient.hasHeartFailure { return .miOrHF }
+        if patient.hasAcuteMI || patient.hasHeartFailure { return .miOrHF }
         guard let egfr = patient.eGFR else { return .ercUnspecified }
         switch egfr {
         case 45..<60: return .erc45_59

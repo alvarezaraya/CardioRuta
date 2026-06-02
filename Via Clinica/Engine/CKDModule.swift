@@ -89,7 +89,7 @@ final class CKDModule {
 
         // Tratamiento por comorbilidad asociada
         var comorbidity: [String] = []
-        if patient.hasEstablishedCVD || patient.hasRecentMI {
+        if patient.hasEstablishedCVD || patient.hasAcuteMI {
             comorbidity.append("ECV establecida: Ácido acetilsalicílico 100 mg/día y Atorvastatina 80 mg/día.")
         }
         if patient.sbp >= 130 || (patient.dbp ?? 0) >= 80 || patient.hasEstablishedCKD {

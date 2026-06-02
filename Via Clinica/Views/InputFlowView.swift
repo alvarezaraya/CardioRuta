@@ -17,12 +17,14 @@ struct InputFlowView: View {
     private var autoHighActive: Bool {
         patient.hasDiabetes
             || patient.hasEstablishedCVD
-            || patient.hasRecentMI
+            || patient.hasAcuteMI
             || patient.hasHeartFailure
             || patient.hasDM2WithOrganDamage
             || patient.hasAdvancedCKD
             || (patient.eGFR.map { $0 < 45 } ?? false)
             || (patient.racMgG.map { $0 > 300 } ?? false)
+            || patient.isRefractoryHTN
+            || (patient.ldlMgDL.map { $0 > 190 } ?? false)
     }
 
     var body: some View {
@@ -86,18 +88,53 @@ struct InputFlowView: View {
     private var stepPesquisa: some View {
         SectionHeader(
             title: "Pesquisa de riesgo alto",
-            subtitle: "Condiciones que, por sí solas, determinan Riesgo Alto. Pregúntelas primero."
+            subtitle: "Si alguna condición está presente, el resultado es Riesgo Alto de inmediato."
         )
 
-        InfoBanner(text: "Si alguna está presente, el resultado será Riesgo Alto y se omiten los demás indicadores.")
+        // ── Indicaciones perentorias ──────────────────────────────────────────
+        // Situaciones que requieren manejo especializado urgente y excluyen al
+        // paciente de la Vía Clínica HTA estandarizada.
+        Text("Indicaciones perentorias")
+            .font(.headline)
+        Text("El protocolo escalonado HTA (Losartán/Amlodipino/HCT) no aplica. La farmacología la dicta la condición cardíaca activa. El paciente sigue en el PSCV como Riesgo Alto.")
+            .font(.caption).foregroundStyle(.secondary)
+
+        Group {
+            Toggle("Infarto agudo al miocardio (IAM)", isOn: $patient.hasAcuteMI)
+            Toggle("Insuficiencia cardíaca (IC)", isOn: $patient.hasHeartFailure)
+        }
+
+        Divider()
+
+        // ── Condiciones de riesgo cardiovascular alto ─────────────────────────
+        // Criterios independientes de alto riesgo CV (OT PSCV 2017, Anexo 9).
+        // El paciente se mantiene en el PSCV con metas más estrictas.
+        Text("Condiciones de riesgo cardiovascular alto")
+            .font(.headline)
+        Text("Determinan Riesgo Alto por sí solas. El paciente continúa en el PSCV con metas más exigentes.")
+            .font(.caption).foregroundStyle(.secondary)
 
         Group {
             Toggle("Diabetes Mellitus 2", isOn: $patient.hasDiabetes)
-            Toggle("ECV establecida (IAM, AVC, angina, revascularización, EAP)", isOn: $patient.hasEstablishedCVD)
-            Toggle("Infarto agudo al miocardio (IAM)", isOn: $patient.hasRecentMI)
-            Toggle("Insuficiencia cardíaca", isOn: $patient.hasHeartFailure)
+            Toggle("ECV establecida (AVC, angina, revascularización, EAP)", isOn: $patient.hasEstablishedCVD)
             Toggle("DM2 con daño de órgano blanco", isOn: $patient.hasDM2WithOrganDamage)
             Toggle("ERC avanzada (VFGe <45 o RAC >300 mg/g)", isOn: $patient.hasAdvancedCKD)
+            Toggle("HTA refractaria (≥3 fármacos incl. diurético, sin lograr meta)", isOn: $patient.isRefractoryHTN)
+        }
+
+        // LDL >190 mg/dL — criterio independiente de alto riesgo (OT PSCV 2017, Anexo 9)
+        Toggle("Ingresar LDL (colesterol LDL)", isOn: Binding(
+            get: { patient.ldlMgDL != nil },
+            set: { patient.ldlMgDL = $0 ? 150 : nil }
+        ))
+        if let ldl = patient.ldlMgDL {
+            LabeledRow(label: "LDL: \(Int(ldl)) mg/dL") {
+                Slider(value: Binding(get: { ldl }, set: { patient.ldlMgDL = $0 }),
+                       in: 50...350, step: 5)
+            }
+            if ldl > 190 {
+                InfoBanner(text: "LDL >190 mg/dL: dislipidemia severa → Riesgo Alto automático (OT PSCV 2017).")
+            }
         }
     }
 
