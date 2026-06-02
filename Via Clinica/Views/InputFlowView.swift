@@ -205,6 +205,21 @@ struct InputFlowView: View {
             }
         }
 
+        Toggle("Ingresar RAC (albúmina/creatinina)", isOn: Binding(
+            get: { patient.racMgG != nil },
+            set: { patient.racMgG = $0 ? 20 : nil }
+        ))
+        if let rac = patient.racMgG {
+            LabeledRow(label: "RAC: \(rac) mg/g") {
+                Slider(value: Binding(
+                    get: { Double(rac) },
+                    set: { patient.racMgG = Int($0) }
+                ), in: 0...1000, step: 5)
+            }
+            Text("VFGe y RAC permiten estadificar la ERC (mapa de progresión KDIGO).")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading)
+        }
+
         Divider()
         Text("Criterios de exclusión de la Vía Clínica HTA")
             .font(.headline)
@@ -218,7 +233,12 @@ struct InputFlowView: View {
 
         if patient.hasDiabetes {
             Divider()
-            Toggle("Adulto mayor frágil (≥75 a.)", isOn: $patient.isFragile)
+            Text("Datos para módulo DM2")
+                .font(.headline)
+            Toggle("Sintomática con baja de peso no intencionada", isOn: $patient.hasWeightLossOrSymptoms)
+            Text("Baja de peso y/o HbA1c >10% → columna C (Insulina basal + MET)")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading)
+            Toggle("Criterios de fragilidad", isOn: $patient.isFragile)
             Toggle("Riesgo de hipoglucemia", isOn: $patient.hasHypoglycemiaRisk)
 
             Toggle("Ingresar HbA1c", isOn: Binding(

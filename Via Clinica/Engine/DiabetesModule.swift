@@ -1,196 +1,258 @@
 import Foundation
 
-// MARK: - Módulo DM2
-// FUENTE: Vía Clínica DM2 MINSAL (actualizada con SGLT2i/GLP-1 RA);
-//         Vía Clínica ERC MINSAL (ajustes farmacológicos por eGFR);
-//         OT PSCV MINSAL — metas de HbA1c individualizadas.
-// ⚠️  Dosis y fármacos disponibles en formulario FONASA/PSCV deben confirmarse en fuente.
+// MARK: - Módulo DM2 — Vía Clínica de Diabetes Mellitus tipo 2 para la APS (MINSAL / HEARTS-D)
+//
+// FUENTE: Infografía oficial "Vía Clínica de Diabetes Mellitus tipo 2 para la Atención
+//         Primaria de Salud", Ministerio de Salud de Chile / HEARTS-D.
+//
+// Todo el contenido está transcrito desde ese documento. Fármacos exactos de la vía:
+// Metformina (MET), iSGLT2, IDPP4 (Vildagliptina), Insulina Basal, Atorvastatina (ATV),
+// AAS y ARA II (Losartán). No se incorpora ningún fármaco ni meta fuera de la vía chilena.
 
 final class DiabetesModule {
 
     static let shared = DiabetesModule()
     private init() {}
 
+    // MARK: - Columna / escenario clínico
+
+    private enum Column {
+        case a   // Asintomática, SIN baja de peso, HbA1c <10%, SIN comorbilidad cardio-renal
+        case b   // Asintomática, SIN baja de peso, HbA1c <10%, CON comorbilidad cardio-renal
+        case c   // Sintomática CON baja de peso y/o HbA1c >10%
+    }
+
+    // Sub-perfil de la columna B (definido por comorbilidad cardio-renal)
+    private enum ComorbidityProfile {
+        case miOrHF              // Antecedente de IAM o IC estadio C
+        case erc45_59            // ERC VFGe 45-59
+        case erc30_44            // ERC VFGe 30-44
+        case erc20_29            // ERC VFGe 20-29
+        case ercUnder20          // ERC VFGe <20
+        case ercUnspecified      // ERC sin VFGe ingresada
+
+        var label: String {
+            switch self {
+            case .miOrHF:         return "Antecedente de IAM o IC (estadio C)"
+            case .erc45_59:       return "ERC · VFGe 45-59 mL/min"
+            case .erc30_44:       return "ERC · VFGe 30-44 mL/min"
+            case .erc20_29:       return "ERC · VFGe 20-29 mL/min"
+            case .ercUnder20:     return "ERC · VFGe <20 mL/min"
+            case .ercUnspecified: return "ERC · VFGe no especificada (ingrese eGFR)"
+            }
+        }
+    }
+
+    // MARK: - Evaluación principal
+
     func evaluate(patient: Patient, riskResult: RiskResult) -> DiabetesConduct? {
         guard patient.hasDiabetes else { return nil }
 
-        let hba1cTarget = determineHbA1cTarget(patient: patient)
-        let step = determineAlgorithmStep(patient: patient)
-        let drugs = recommendedDrugs(step: step, patient: patient, riskResult: riskResult)
-        let ckdNotes = ckdConsiderations(patient: patient)
+        let exclusions = exclusionReasons(patient: patient)
+        let applies = exclusions.isEmpty
 
-        var monitoring: [String] = [
-            "Control de HbA1c cada 3 meses hasta meta, luego cada 6 meses.",
-            "PA, microalbuminuria/proteinuria, creatinina y eGFR al menos 1 vez/año.",
-            "Fondo de ojo anual si hay retinopatía o DM2 >5 años."
+        let column = determineColumn(patient: patient)
+        let profile = column == .b ? comorbidityProfile(patient: patient) : nil
+
+        let steps = treatmentSteps(column: column, profile: profile, patient: patient)
+        let cvProtection = cvProtectionLines(column: column, profile: profile)
+
+        var notes: [String] = [
+            "IDPP4 = Vildagliptina 50 mg c/12 h. Con VFGe <50, bajar a 50 mg/día.",
+            "ARA II = Losartán 50-100 mg, según diagnóstico de HTA (Vía Clínica ERC/HTA).",
+            "Dosis de Atorvastatina según estratificación de riesgo CV (alto o muy alto).",
+            "Reevaluar cada 3 meses entre pasos. Si alcanza compensación metabólica, continúe según columna A (sin comorbilidad) o B (con comorbilidad).",
+            "No solicitar insulinemia ni HOMA.",
+            "Esta aplicación no reemplaza el juicio clínico."
         ]
+        if !applies {
+            notes.insert("⚠️ Este protocolo NO aplica a este paciente (ver criterios). Manejo según corresponda o derivar.", at: 0)
+        }
 
         return DiabetesConduct(
-            hba1cTarget: hba1cTarget,
-            algorithmStep: step,
-            recommendedDrugs: drugs,
-            monitoringRecommendations: monitoring,
-            ckdConsiderations: ckdNotes,
-            notes: []
+            applies: applies,
+            exclusionReasons: exclusions,
+            column: columnLabel(column),
+            comorbidityProfile: profile?.label,
+            hba1cTargetNote: "Meta individualizada de HbA1c (definir con el equipo de salud según el paciente y criterios de fragilidad). El umbral de HbA1c >10% define la columna C (sintomática / con baja de peso).",
+            cvProtection: cvProtection,
+            steps: steps,
+            monitoring: monitoring,
+            referralImmediate: referralImmediate,
+            referralSpecialist: referralSpecialist,
+            vaccinations: vaccinations,
+            lifestyle: lifestyle,
+            notes: notes
         )
     }
 
-    // MARK: - Meta de HbA1c
-    // FUENTE: Vía Clínica DM2 MINSAL; OT PSCV MINSAL. [CONFIRMAR en fuente]
+    // MARK: - Determinación de columna
 
-    private func determineHbA1cTarget(patient: Patient) -> String {
-        if patient.isFragile && patient.age >= 75 {
-            return "<8,0% (adulto mayor frágil o expectativa de vida limitada)"
+    private func determineColumn(patient: Patient) -> Column {
+        // Columna C: sintomática CON baja de peso y/o HbA1c > 10%
+        if patient.hasWeightLossOrSymptoms || (patient.hba1c ?? 0) > 10 {
+            return .c
         }
-        if patient.hasHypoglycemiaRisk {
-            return "<8,0% (riesgo de hipoglucemia: meta laxa para seguridad)"
+        // Columna B: asintomática, HbA1c <10%, CON comorbilidad cardio-renal
+        if hasCardioRenalComorbidity(patient) {
+            return .b
         }
-        if patient.hasEstablishedCVD || patient.hasAdvancedCKD {
-            return "<7,0% con individualización (CVD establecida o ERC: evitar hipoglucemia)"
-        }
-        return "<7,0% (meta estándar PSCV/Vía Clínica DM2 MINSAL)"
+        // Columna A: sin comorbilidad cardio-renal
+        return .a
     }
 
-    // MARK: - Paso del algoritmo
-
-    private func determineAlgorithmStep(patient: Patient) -> Int {
-        // Simplificado: el clínico selecciona el paso según tratamiento actual.
-        // Paso 1: Sin tratamiento / solo MEV
-        // Paso 2: Metformina ± 1 agente
-        // Paso 3: Doble o triple terapia oral
-        // Paso 4: Insulina indicada
-        return patient.currentMedications.isEmpty ? 1 : min(patient.currentMedications.count + 1, 4)
+    private func hasCardioRenalComorbidity(_ patient: Patient) -> Bool {
+        if patient.hasRecentMI || patient.hasHeartFailure { return true }
+        if patient.hasEstablishedCKD { return true }
+        if let egfr = patient.eGFR, egfr < 60 { return true }
+        return false
     }
 
-    // MARK: - Fármacos recomendados
-    // FUENTE: Vía Clínica DM2 MINSAL (incorpora SGLT2i y GLP-1 RA para beneficio cardiorrenal);
-    //         Vía Clínica ERC MINSAL (ajuste por eGFR).
-    // [CONFIRMAR disponibilidad en formulario FONASA/PSCV y dosis en fuente primaria]
+    private func comorbidityProfile(patient: Patient) -> ComorbidityProfile {
+        // IAM o IC tiene su propia columna (incluye AAS)
+        if patient.hasRecentMI || patient.hasHeartFailure { return .miOrHF }
+        guard let egfr = patient.eGFR else { return .ercUnspecified }
+        switch egfr {
+        case 45..<60: return .erc45_59
+        case 30..<45: return .erc30_44
+        case 20..<30: return .erc20_29
+        default:      return egfr < 20 ? .ercUnder20 : .erc45_59
+        }
+    }
 
-    private func recommendedDrugs(step: Int, patient: Patient, riskResult: RiskResult) -> [DrugRecommendation] {
-        let hasCardiorenalIndication = patient.hasEstablishedCVD || patient.hasHeartFailure || patient.hasAdvancedCKD || riskResult.category >= .alto
+    private func columnLabel(_ column: Column) -> String {
+        switch column {
+        case .a: return "Columna A — DM2 asintomática, sin baja de peso, HbA1c <10%, sin comorbilidad cardio-renal"
+        case .b: return "Columna B — DM2 asintomática, sin baja de peso, HbA1c <10%, con comorbilidad cardio-renal"
+        case .c: return "Columna C — DM2 sintomática, con baja de peso y/o HbA1c >10%"
+        }
+    }
 
-        // eGFR para contraindicaciones
-        let egfr = patient.eGFR
+    // MARK: - Algoritmo escalonado por columna
+    // FUENTE: Sección C de la infografía DM2.
 
-        var result: [DrugRecommendation] = []
+    private func treatmentSteps(column: Column, profile: ComorbidityProfile?, patient: Patient) -> [TreatmentStep] {
+        switch column {
+        case .a:
+            return [
+                TreatmentStep(number: 1, regimen: "Metformina (MET)", detail: "Junto a Atorvastatina (ver protección CV)."),
+                TreatmentStep(number: 2, regimen: "MET + IDPP4 (Vildagliptina)", detail: "Si no logra meta individualizada de HbA1c."),
+                TreatmentStep(number: 3, regimen: "Iniciar Insulina Basal", detail: "Dosis máxima 0,5 UI/kg/día. Si no logra meta."),
+                TreatmentStep(number: 4, regimen: "Derivación a Unidad de Diabetes Hospitalaria", detail: "Si no logra meta individualizada de HbA1c.")
+            ]
 
-        switch step {
-        case 1:
-            result.append(DrugRecommendation(
-                drugName: "Metformina",
-                doseRange: "500–2000 mg",
-                frequency: "Con alimentos, dividido en 2-3 tomas",
-                notes: egfr != nil && egfr! < 30
-                    ? "⚠️ Contraindicada si eGFR <30 mL/min/1.73m²"
-                    : egfr != nil && egfr! < 45
-                    ? "Reducir dosis a 500–1000 mg/día si eGFR 30-45 (Vía Clínica ERC)"
-                    : "Primera línea universal si tolerada y eGFR ≥30.",
-                isPreferred: true
-            ))
+        case .b:
+            let step1 = step1RegimenB(profile: profile ?? .ercUnspecified)
+            return [
+                TreatmentStep(number: 1, regimen: step1, detail: "Junto a protección CV (ver abajo)."),
+                TreatmentStep(number: 2, regimen: "Agregar IDPP4 (Vildagliptina)", detail: "Si no logra meta individualizada de HbA1c. (VFGe <50 → 50 mg/día.)"),
+                TreatmentStep(number: 3, regimen: "Iniciar Insulina Basal", detail: "Dosis máxima 0,5 UI/kg/día. Si no logra meta."),
+                TreatmentStep(number: 4, regimen: "Derivación a Unidad de Diabetes Hospitalaria", detail: "Si no logra meta individualizada de HbA1c.")
+            ]
 
-        case 2:
-            result.append(DrugRecommendation(
-                drugName: "Metformina",
-                doseRange: "1000–2000 mg",
-                frequency: "Dividido en 2-3 tomas",
-                notes: nil,
-                isPreferred: true
-            ))
-            if hasCardiorenalIndication {
-                result.append(contentsOf: sglt2iOptions(egfr: egfr))
-            } else {
-                result.append(DrugRecommendation(
-                    drugName: "Sitagliptina",
-                    doseRange: "100 mg (ajustar en ERC) [CONFIRMAR]",
-                    frequency: "1 vez al día",
-                    notes: "DPP4i: seguro en ERC, neutro en peso. Ajustar dosis si eGFR <45.",
-                    isPreferred: false
-                ))
+        case .c:
+            return [
+                TreatmentStep(number: 1, regimen: "Insulina Basal + Metformina (MET)", detail: "Junto a Atorvastatina 40 mg."),
+                TreatmentStep(number: 2, regimen: "Agregar IDPP4 (Vildagliptina)", detail: "Si no logra meta individualizada de HbA1c."),
+                TreatmentStep(number: 3, regimen: "Titular Insulina Basal", detail: "Dosis máxima 0,5 UI/kg/día. Si no logra meta."),
+                TreatmentStep(number: 4, regimen: "Derivación a Unidad de Diabetes Hospitalaria", detail: "Si no logra meta individualizada de HbA1c.")
+            ]
+        }
+    }
+
+    private func step1RegimenB(profile: ComorbidityProfile) -> String {
+        switch profile {
+        case .miOrHF:         return "MET + iSGLT2"
+        case .erc45_59:       return "MET + iSGLT2"
+        case .erc30_44:       return "MET ½ dosis + iSGLT2"
+        case .erc20_29:       return "iSGLT2 + IDPP4 (Vildagliptina)"
+        case .ercUnder20:     return "IDPP4 (Vildagliptina)"
+        case .ercUnspecified: return "MET + iSGLT2 (ajustar según VFGe — ingrese eGFR)"
+        }
+    }
+
+    // MARK: - Protección cardiovascular concomitante (desde paso 1)
+    // FUENTE: fila de coadyuvantes de la tabla (ATV, AAS, ARA II).
+
+    private func cvProtectionLines(column: Column, profile: ComorbidityProfile?) -> [String] {
+        switch column {
+        case .a:
+            return ["Atorvastatina 20-40 mg/día (según estratificación de riesgo CV)."]
+        case .b:
+            if profile == .miOrHF {
+                return [
+                    "AAS 100 mg/día.",
+                    "Atorvastatina 40-80 mg/día.",
+                    "ARA II (Losartán 50-100 mg, según diagnóstico de HTA)."
+                ]
             }
-
-        case 3:
-            result.append(DrugRecommendation(
-                drugName: "Metformina + SGLT2i + DPP4i/GLP-1 RA",
-                doseRange: "Individualizar",
-                frequency: "Ver fármacos individuales",
-                notes: hasCardiorenalIndication
-                    ? "Priorizar SGLT2i (empagliflozina/dapagliflozina) por beneficio cardiorrenal — Vía Clínica DM2 y ERC MINSAL."
-                    : nil,
-                isPreferred: true
-            ))
-            result.append(contentsOf: sglt2iOptions(egfr: egfr))
-
-        case 4:
-            result.append(DrugRecommendation(
-                drugName: "Insulina NPH",
-                doseRange: "Iniciar 10 UI o 0,1-0,2 UI/kg",
-                frequency: "Nocturna (bedtime)",
-                notes: "Titular según glucemia ayunas. Mantener antidiabéticos orales si se tolera Metformina. [CONFIRMAR esquema en Vía Clínica DM2 MINSAL]",
-                isPreferred: true
-            ))
-
-        default:
-            break
+            return [
+                "Atorvastatina 40-80 mg/día.",
+                "ARA II (Losartán 50-100 mg, según diagnóstico de HTA)."
+            ]
+        case .c:
+            return ["Atorvastatina 40 mg/día."]
         }
-
-        return result
     }
 
-    // MARK: - SGLT2i — beneficio cardiorrenal
-    // FUENTE: Vía Clínica DM2 MINSAL; Vía Clínica ERC MINSAL.
-    // Empagliflozina y dapagliflozina tienen indicación DM2+ERC/CVD/IC en Chile (FONASA).
-    // [CONFIRMAR disponibilidad en formulario APS/CESFAM y dosis en fuente]
+    // MARK: - Criterios "NO APLICA A:"
+    // FUENTE: recuadro inferior derecho de la infografía DM2.
 
-    private func sglt2iOptions(egfr: Double?) -> [DrugRecommendation] {
-        var drugs: [DrugRecommendation] = []
-        let egfrNote: String
-        if let egfr = egfr, egfr < 45 {
-            egfrNote = "⚠️ eGFR \(Int(egfr)): verificar indicación de SGLT2i en ERC ≥3b — Vía Clínica ERC MINSAL."
-        } else if let egfr = egfr, egfr < 30 {
-            egfrNote = "⚠️ eGFR <30: SGLT2i generalmente no indicado por eficacia reducida. Consultar Vía Clínica ERC."
-        } else {
-            egfrNote = "Beneficio CV/renal independiente del control glucémico (Vía Clínica DM2 y ERC MINSAL)."
+    private func exclusionReasons(patient: Patient) -> [String] {
+        var reasons: [String] = []
+        if patient.age < 18 {
+            reasons.append("Persona menor de 18 años.")
         }
-
-        drugs.append(DrugRecommendation(
-            drugName: "Empagliflozina",
-            doseRange: "10–25 mg [CONFIRMAR]",
-            frequency: "1 vez al día",
-            notes: egfrNote,
-            isPreferred: true
-        ))
-        drugs.append(DrugRecommendation(
-            drugName: "Dapagliflozina",
-            doseRange: "10 mg [CONFIRMAR]",
-            frequency: "1 vez al día",
-            notes: "Indicada también en IC con FEr y ERC con/sin DM2 — Vía Clínica ERC MINSAL.",
-            isPreferred: false
-        ))
-        return drugs
+        if patient.hasSevereHepaticImpairment {
+            reasons.append("Enfermedad hepática avanzada.")
+        }
+        if patient.isPregnantOrChildbearing {
+            reasons.append("Embarazada (o sospecha de diabetes gestacional).")
+        }
+        return reasons
     }
 
-    // MARK: - Consideraciones ERC
-    // FUENTE: Vía Clínica ERC MINSAL.
+    // MARK: - Seguimiento (Sección D)
 
-    private func ckdConsiderations(patient: Patient) -> [String] {
-        var notes: [String] = []
-        guard let egfr = patient.eGFR else { return notes }
+    private let monitoring: [String] = [
+        "Si cumple meta individualizada: 3 controles anuales (cada 4 meses): uno con nutricionista, uno con enfermería y uno con médico.",
+        "Si no cumple meta: control con médico para ajuste de fármacos hasta lograr la meta; asociar control por enfermería y/o nutrición.",
+        "Control semestral: HbA1c, glicemia de ayunas, hematocrito y hemoglobina, perfil lipídico, creatinina plasmática y RAC.",
+        "Control anual: transaminasas y ECG.",
+        "Tamizaje de pie según riesgo. Fondo de ojo: sin retinopatía diabética, cada 2 años.",
+        "Las personas derivadas NO deben dejar sus controles en APS (manejo conjunto)."
+    ]
 
-        if egfr < 60 {
-            notes.append("eGFR <60 (ERC ≥3a): monitorizar creatinina, K⁺ y PA cada 3-6 meses.")
-        }
-        if egfr < 45 {
-            notes.append("eGFR <45 (ERC ≥3b): derivar a nefrología según Vía Clínica ERC MINSAL.")
-            notes.append("Ajustar o suspender Metformina según eGFR (suspender si eGFR <30).")
-        }
-        if egfr < 30 {
-            notes.append("eGFR <30 (ERC estadio 4): evitar AINE, contrastes yodados, ajustar dosis de múltiples fármacos.")
-            notes.append("Vigilar y manejar complicaciones: anemia, hiperfosfatemia, acidosis metabólica — Vía Clínica ERC MINSAL.")
-        }
-        if patient.hasAlbuminuria {
-            notes.append("Albuminuria: optimizar IECA/ARA-II para nefroprotección. SGLT2i con beneficio adicional.")
-        }
-        return notes
-    }
+    private let referralImmediate: [String] = [
+        "Sospecha de complicación aguda de DM (cetoacidosis y/o síndrome hiperosmolar).",
+        "Hipoglicemia severa (nivel 3).",
+        "Pie diabético complicado o con isquemia aguda.",
+        "Deshidratación severa o vómitos incoercibles.",
+        "Potasio ≥6 mEq/L.",
+        "Sospecha de ACV o IAM."
+    ]
+
+    private let referralSpecialist: [String] = [
+        "Necesidad de iniciar tratamiento insulínico intensificado (régimen basal-bolo).",
+        "Sospecha de hipoglicemias a repetición.",
+        "Enfermedad renal avanzada y hepática avanzada.",
+        "Sospecha de otros tipos específicos de DM o en personas <30 años.",
+        "Personas adherentes al protocolo farmacológico y nutricional que no alcanzan meta individualizada."
+    ]
+
+    private let vaccinations: [String] = [
+        "Influenza.",
+        "Neumococo (65 años y más).",
+        "COVID-19 (de acuerdo con definición MINSAL)."
+    ]
+
+    private let lifestyle: [String] = [
+        "Educación y herramientas para el automanejo en DM2.",
+        "Mantener una alimentación saludable.",
+        "Mantener un peso adecuado.",
+        "Realizar al menos 30 minutos de actividad física diaria.",
+        "Autocuidado del pie y uso de calzado adecuado.",
+        "Cuidado bucal.",
+        "Eliminar el consumo de alcohol y tabaco."
+    ]
 }

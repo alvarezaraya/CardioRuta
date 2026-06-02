@@ -9,11 +9,11 @@ struct ConductView: View {
     private var htaConduct: HTAConduct? {
         HypertensionProtocol.shared.evaluate(patient: patient, riskResult: riskResult)
     }
-    private var dyslipidemiaConduct: DyslipidemiaConduct {
-        DyslipidemiaModule.shared.evaluate(patient: patient, riskResult: riskResult)
-    }
     private var diabetesConduct: DiabetesConduct? {
         DiabetesModule.shared.evaluate(patient: patient, riskResult: riskResult)
+    }
+    private var ckdConduct: CKDConduct? {
+        CKDModule.shared.evaluate(patient: patient)
     }
 
     var body: some View {
@@ -26,12 +26,14 @@ struct ConductView: View {
                 HTAConductCard(conduct: hta)
             }
 
-            // Módulo 3 — Dislipidemia
-            DyslipidemiaConductCard(conduct: dyslipidemiaConduct)
-
-            // Módulo 4 — DM2
+            // Módulo 3 — DM2
             if let dm = diabetesConduct {
                 DiabetesConductCard(conduct: dm)
+            }
+
+            // Módulo 4 — ERC
+            if let ckd = ckdConduct {
+                CKDConductCard(conduct: ckd)
             }
         }
     }
@@ -170,68 +172,175 @@ private struct HTAStepRow: View {
     }
 }
 
-// MARK: - Tarjeta Dislipidemia
-
-private struct DyslipidemiaConductCard: View {
-    let conduct: DyslipidemiaConduct
-
-    var body: some View {
-        ConductCard(title: "Módulo Dislipidemia", icon: "drop.fill") {
-            VStack(alignment: .leading, spacing: 10) {
-                InfoRow(label: "Meta LDL-C", value: conduct.ldlTarget)
-                InfoRow(label: "Intensidad estatina", value: conduct.statinIntensity.rawValue)
-                if let statin = conduct.recommendedStatin {
-                    InfoRow(label: "Estatina sugerida", value: statin)
-                }
-                Divider()
-                ForEach(conduct.notes, id: \.self) { note in
-                    BulletRow(text: note, color: .orange)
-                }
-                SourceFooter(text: "FUENTE: Requiere decisión del autor — ver PLAN §3 [Marco GES vs ESC/EAS 2025]")
-            }
-        }
-    }
-}
-
 // MARK: - Tarjeta DM2
 
 private struct DiabetesConductCard: View {
     let conduct: DiabetesConduct
 
     var body: some View {
-        ConductCard(title: "Módulo DM2", icon: "cross.case") {
+        ConductCard(title: "Módulo DM2 — Vía Clínica MINSAL", icon: "cross.case") {
             VStack(alignment: .leading, spacing: 10) {
-                InfoRow(label: "Meta HbA1c", value: conduct.hba1cTarget)
-                InfoRow(label: "Paso del algoritmo", value: "Paso \(conduct.algorithmStep)")
+
+                if !conduct.applies {
+                    ExclusionBanner(title: "Protocolo DM2 NO aplica a este paciente",
+                                    reasons: conduct.exclusionReasons)
+                    Divider()
+                }
+
+                Text(conduct.column).font(.footnote.weight(.medium))
+                if let profile = conduct.comorbidityProfile {
+                    InfoRow(label: "Comorbilidad", value: profile)
+                }
+                Text(conduct.hba1cTargetNote).font(.caption).foregroundStyle(.secondary)
 
                 Divider()
-                Text("Fármacos recomendados")
+                Text("Protección cardiovascular (desde paso 1)")
                     .font(.subheadline.weight(.semibold))
-                ForEach(conduct.recommendedDrugs) { drug in
-                    DrugRow(drug: drug)
+                ForEach(conduct.cvProtection, id: \.self) { line in
+                    BulletRow(text: line, color: .blue)
                 }
 
-                if !conduct.ckdConsiderations.isEmpty {
+                Divider()
+                Text("Algoritmo escalonado (reevaluar cada 3 meses)")
+                    .font(.subheadline.weight(.semibold))
+                ForEach(conduct.steps) { step in
+                    StepRow(number: step.number, regimen: step.regimen, detail: step.detail, dimmed: !conduct.applies)
+                }
+
+                CollapsibleList(title: "Seguimiento", items: conduct.monitoring, color: .primary)
+                CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
+                CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
+                CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
+
+                if !conduct.notes.isEmpty {
                     Divider()
-                    Text("Consideraciones ERC")
-                        .font(.subheadline.weight(.semibold))
-                    ForEach(conduct.ckdConsiderations, id: \.self) { note in
-                        BulletRow(text: note, color: .purple)
+                    ForEach(conduct.notes, id: \.self) { note in
+                        BulletRow(text: note, color: .orange)
                     }
                 }
 
-                if !conduct.monitoringRecommendations.isEmpty {
-                    Divider()
-                    Text("Monitorización")
-                        .font(.subheadline.weight(.semibold))
-                    ForEach(conduct.monitoringRecommendations, id: \.self) { note in
-                        BulletRow(text: note)
-                    }
-                }
-
-                SourceFooter(text: "FUENTE: Vía Clínica DM2 MINSAL; Vía Clínica ERC MINSAL")
+                SourceFooter(text: "FUENTE: Vía Clínica de Diabetes Mellitus tipo 2 para la APS — MINSAL / HEARTS-D")
             }
         }
+    }
+}
+
+// MARK: - Tarjeta ERC
+
+private struct CKDConductCard: View {
+    let conduct: CKDConduct
+
+    var body: some View {
+        ConductCard(title: "Módulo ERC — Vía Clínica MINSAL", icon: "drop.fill") {
+            VStack(alignment: .leading, spacing: 10) {
+
+                InfoRow(label: "Estadio VFGe", value: conduct.stageVFG)
+                InfoRow(label: "Estadio RAC", value: conduct.stageRAC)
+                HStack(alignment: .top) {
+                    Text("Riesgo de progresión").font(.footnote).foregroundStyle(.secondary)
+                        .frame(width: 140, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(conduct.progressionRisk).font(.footnote.weight(.semibold))
+                        Text("Color: \(conduct.progressionColorName)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+
+                if !conduct.isCKD {
+                    Text("Con los datos ingresados no se confirma ERC. Si no hay otros marcadores, repetir exámenes anualmente.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .padding(8)
+                        .background(Color(.tertiarySystemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+
+                Divider()
+                Text("Metas (ERC 1-3, tratar en APS)").font(.subheadline.weight(.semibold))
+                ForEach(conduct.goals, id: \.self) { goal in
+                    BulletRow(text: goal)
+                }
+
+                Divider()
+                Text("Tratamiento").font(.subheadline.weight(.semibold))
+                BulletRow(text: conduct.baseTreatment, color: .blue)
+                ForEach(conduct.comorbidityTreatment, id: \.self) { line in
+                    BulletRow(text: line)
+                }
+
+                Divider()
+                InfoRow(label: "Seguimiento", value: conduct.followUp)
+
+                CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
+                CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
+                CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
+
+                if !conduct.notes.isEmpty {
+                    Divider()
+                    ForEach(conduct.notes, id: \.self) { note in
+                        BulletRow(text: note, color: .orange)
+                    }
+                }
+
+                SourceFooter(text: "FUENTE: Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES")
+            }
+        }
+    }
+}
+
+// MARK: - Componentes compartidos para DM2 / ERC
+
+private struct ExclusionBanner: View {
+    let title: String
+    let reasons: [String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: "xmark.octagon.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+            ForEach(reasons, id: \.self) { r in
+                BulletRow(text: r, color: .red)
+            }
+        }
+        .padding(8)
+        .background(Color.red.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct StepRow: View {
+    let number: Int
+    let regimen: String
+    let detail: String
+    let dimmed: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(number)")
+                .font(.headline)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Color.accentColor.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(regimen).font(.footnote.weight(.semibold))
+                Text(detail).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .opacity(dimmed ? 0.4 : 1.0)
+        .padding(.vertical, 2)
+    }
+}
+
+private struct CollapsibleList: View {
+    let title: String
+    let items: [String]
+    var color: Color = .primary
+    var body: some View {
+        DisclosureGroup(title) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(items, id: \.self) { item in
+                    BulletRow(text: item, color: color)
+                }
+            }
+            .padding(.top, 4)
+        }
+        .font(.subheadline)
     }
 }
 
@@ -263,30 +372,6 @@ private struct InfoRow: View {
             Text(value).font(.footnote.weight(.medium)).multilineTextAlignment(.leading)
             Spacer()
         }
-    }
-}
-
-private struct DrugRow: View {
-    let drug: DrugRecommendation
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(drug.drugName).font(.footnote.weight(.semibold))
-                if drug.isPreferred {
-                    Text("PREFERIDO")
-                        .font(.system(size: 9, weight: .bold))
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(Color.accentColor.opacity(0.15))
-                        .clipShape(Capsule())
-                }
-            }
-            Text("\(drug.doseRange) — \(drug.frequency)").font(.caption).foregroundStyle(.secondary)
-            if let notes = drug.notes {
-                Text(notes).font(.caption2).foregroundStyle(.orange)
-            }
-        }
-        .padding(.leading, 8)
-        .padding(.vertical, 2)
     }
 }
 

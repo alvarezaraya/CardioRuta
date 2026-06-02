@@ -32,14 +32,14 @@ struct AboutView: View {
                         status: "⚠️ Cortes porcentuales a confirmar en OT PSCV actualizada"
                     )
                     SourceRow(
-                        title: "Dislipidemia",
-                        detail: "Marco chileno GES + referencias ESC/EAS 2025.",
-                        status: "⚠️ Requiere decisión del autor (GES vs ESC/EAS 2025) — módulo en desarrollo"
+                        title: "Diabetes Mellitus 2",
+                        detail: "Vía Clínica de Diabetes Mellitus tipo 2 para la APS (MINSAL / HEARTS-D). Columnas A/B/C según comorbilidad cardio-renal y presentación; fármacos MET, iSGLT2, IDPP4 (Vildagliptina), insulina basal, ATV, AAS y ARA II.",
+                        status: "Implementado fielmente desde el documento chileno"
                     )
                     SourceRow(
-                        title: "DM2 y ERC",
-                        detail: "Vía Clínica DM2 MINSAL (con SGLT2i/GLP-1 RA para beneficio cardiorrenal). Vía Clínica ERC MINSAL (ajustes farmacológicos por eGFR, criterios de derivación a nefrología).",
-                        status: "Estructura implementada — fármacos y dosis a confirmar en documentos fuente"
+                        title: "Enfermedad Renal Crónica",
+                        detail: "Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES. Estratificación VFGe×RAC (mapa KDIGO), metas, tratamiento base Losartán 50 + Atorvastatina 40, seguimiento y derivación.",
+                        status: "Implementado fielmente desde el documento chileno"
                     )
                 } header: {
                     Text("Fuentes clínicas")
@@ -60,8 +60,8 @@ struct AboutView: View {
                     LabeledContent("Versión de la app", value: "0.1.0-alpha")
                     LabeledContent("Tablas OMS 2019", value: "PENDIENTE — requiere extracción")
                     LabeledContent("Protocolo HTA", value: "Vía Clínica HTA MINSAL/HEARTS")
-                    LabeledContent("Vía Clínica DM2", value: "MINSAL (actualizada con SGLT2i)")
-                    LabeledContent("Vía Clínica ERC", value: "MINSAL")
+                    LabeledContent("Vía Clínica DM2", value: "MINSAL / HEARTS-D")
+                    LabeledContent("Vía Clínica ERC", value: "MINSAL / GES")
                 } header: {
                     Text("Versión del contenido clínico")
                 }

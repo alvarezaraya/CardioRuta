@@ -9,14 +9,14 @@ struct ClinicalConduct {
     let lifestyleRecommendations: [String]
     let followUpRecommendation: String
 
-    // Módulo 2 — HTA
+    // Módulo 2 — HTA (Vía Clínica HTA MINSAL)
     let htaConduct: HTAConduct?
 
-    // Módulo 3 — Dislipidemia
-    let dyslipidemiaConduct: DyslipidemiaConduct?
-
-    // Módulo 4 — DM2
+    // Módulo 3 — DM2 (Vía Clínica DM2 MINSAL)
     let diabetesConduct: DiabetesConduct?
+
+    // Módulo 4 — ERC (Vía Clínica ERC MINSAL)
+    let ckdConduct: CKDConduct?
 }
 
 // MARK: - Conducta HTA
@@ -52,41 +52,54 @@ struct HTATreatmentStep: Identifiable {
     let detail: String                // Ej. "Reevaluar en 1 mes; si fuera de meta, escalar"
 }
 
-struct DrugRecommendation: Identifiable {
-    let id = UUID()
-    let drugName: String
-    let doseRange: String
-    let frequency: String
-    let notes: String?
-    let isPreferred: Bool
-}
-
-// MARK: - Conducta Dislipidemia
-// FUENTE: Marco chileno GES + ESC/EAS 2025 (según decisión del autor).
-// [REQUIERE DECISIÓN DEL AUTOR sobre qué marco adoptar — ver PLAN §3]
-
-struct DyslipidemiaConduct {
-    let ldlTarget: String             // Ej. "<70 mg/dL"
-    let statinIntensity: StatinIntensity
-    let recommendedStatin: String?
-    let notes: [String]
-}
-
-enum StatinIntensity: String {
-    case none = "Sin estatina indicada"
-    case low = "Baja intensidad"
-    case moderate = "Intensidad moderada"
-    case high = "Alta intensidad"
-}
-
 // MARK: - Conducta DM2
-// FUENTE: Vía Clínica DM2 MINSAL / OT PSCV actualizada; Vía Clínica ERC MINSAL.
+// FUENTE: Vía Clínica de Diabetes Mellitus tipo 2 para la APS — MINSAL / HEARTS-D.
 
 struct DiabetesConduct {
-    let hba1cTarget: String           // Ej. "<7%" o "<8% en adulto mayor frágil"
-    let algorithmStep: Int
-    let recommendedDrugs: [DrugRecommendation]
-    let monitoringRecommendations: [String]
-    let ckdConsiderations: [String]   // Ajustes por ERC — Vía Clínica ERC MINSAL
+    let applies: Bool
+    let exclusionReasons: [String]
+
+    let column: String                // "Columna A/B/C" + descripción del escenario
+    let comorbidityProfile: String?   // Sub-columna B (IAM/IC o banda VFGe de ERC)
+    let hba1cTargetNote: String       // Meta individualizada de HbA1c
+
+    let cvProtection: [String]        // AAS / Atorvastatina / ARA II concomitantes desde paso 1
+    let steps: [TreatmentStep]        // Algoritmo escalonado (reevaluar cada 3 meses)
+
+    let monitoring: [String]
+    let referralImmediate: [String]
+    let referralSpecialist: [String]
+    let vaccinations: [String]
+    let lifestyle: [String]
     let notes: [String]
+}
+
+// MARK: - Conducta ERC
+// FUENTE: Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES.
+
+struct CKDConduct {
+    let isCKD: Bool                   // VFGe<60 o RAC≥30 (persistente ≥3 meses)
+    let stageVFG: String              // G1–G5
+    let stageRAC: String              // A1–A3
+    let progressionRisk: String       // Nivel de riesgo de progresión (KDIGO)
+    let progressionColorName: String
+
+    let goals: [String]               // Metas (PA, albuminuria, LDL, HbA1c)
+    let baseTreatment: String         // Losartán 50 + Atorvastatina 40
+    let comorbidityTreatment: [String]// HTA / DM / ECV
+    let followUp: String              // Según riesgo de progresión
+
+    let referralSpecialist: [String]
+    let referralImmediate: [String]
+    let vaccinations: [String]
+    let lifestyle: [String]
+    let notes: [String]
+}
+
+/// Un escalón genérico de un algoritmo escalonado (DM2).
+struct TreatmentStep: Identifiable {
+    let id = UUID()
+    let number: Int
+    let regimen: String
+    let detail: String
 }
