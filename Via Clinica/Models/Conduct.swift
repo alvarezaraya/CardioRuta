@@ -1,22 +1,14 @@
 import Foundation
 
-// MARK: - Conducta clínica estructurada por módulo
+// MARK: - Conductas clínicas por módulo
+// Cada módulo del Engine devuelve una de estas estructuras (o nil si no aplica).
 
-struct ClinicalConduct {
-    let riskResult: RiskResult
-
-    // Módulo 1 — Riesgo CV
-    let lifestyleRecommendations: [String]
-    let followUpRecommendation: String
-
-    // Módulo 2 — HTA (Vía Clínica HTA MINSAL)
-    let htaConduct: HTAConduct?
-
-    // Módulo 3 — DM2 (Vía Clínica DM2 MINSAL)
-    let diabetesConduct: DiabetesConduct?
-
-    // Módulo 4 — ERC (Vía Clínica ERC MINSAL)
-    let ckdConduct: CKDConduct?
+/// Un escalón de un algoritmo escalonado (HTA o DM2).
+struct TreatmentStep: Identifiable {
+    let id = UUID()
+    let number: Int
+    let regimen: String   // Ej. "Losartán 50 mg/día + Amlodipino 5 mg/día"
+    let detail: String    // Ej. "Reevaluar en 1 mes; si fuera de meta, escalar"
 }
 
 // MARK: - Conducta HTA
@@ -35,21 +27,13 @@ struct HTAConduct {
     let aspirinIndicated: Bool        // AAS 100 mg/día (solo en ECV conocida)
     let statinRecommendation: String? // Intensidad + fármaco de la tabla
 
-    let steps: [HTATreatmentStep]     // Algoritmo escalonado fijo (4 pasos)
+    let steps: [TreatmentStep]        // Algoritmo escalonado fijo (4 pasos)
     let referralNote: String          // Conducta tras paso 4 fuera de meta
 
     let followUp: String              // Frecuencia de seguimiento según RCV
     let lifestyle: [String]           // MEV
     let vaccinations: [String]
     let notes: [String]
-}
-
-/// Un escalón del algoritmo farmacológico de la vía clínica HTA.
-struct HTATreatmentStep: Identifiable {
-    let id = UUID()
-    let number: Int
-    let regimen: String               // Ej. "Losartán 50 mg/día + Amlodipino 5 mg/día"
-    let detail: String                // Ej. "Reevaluar en 1 mes; si fuera de meta, escalar"
 }
 
 // MARK: - Conducta DM2
@@ -94,12 +78,4 @@ struct CKDConduct {
     let vaccinations: [String]
     let lifestyle: [String]
     let notes: [String]
-}
-
-/// Un escalón genérico de un algoritmo escalonado (DM2).
-struct TreatmentStep: Identifiable {
-    let id = UUID()
-    let number: Int
-    let regimen: String
-    let detail: String
 }

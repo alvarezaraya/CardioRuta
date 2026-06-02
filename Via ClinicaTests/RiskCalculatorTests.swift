@@ -1,155 +1,111 @@
 import XCTest
 @testable import Via_Clinica
 
-// MARK: - Tests de validación clínica del motor de riesgo
+// MARK: - Tests de la estratificación de RCV (pesquisa prioritaria de riesgo alto)
 //
-// Los tests de override son deterministas y no dependen de las tablas OMS (se pueden ejecutar ahora).
-// Los tests de lookup en tabla quedan marcados con skip hasta que risk_tables.json esté completo.
-//
-// CASOS CLÍNICOS DE REFERENCIA: validar contra pacientes ejemplo del protocolo HEARTS-Chile
-// y contra los resultados de CardioCal (OPS) una vez que las tablas estén cargadas.
+// La calculadora prioriza la pesquisa de condiciones que, por sí solas, determinan
+// Riesgo Alto. Si alguna está presente, se omiten los demás indicadores.
 
 final class RiskCalculatorTests: XCTestCase {
 
     let calculator = RiskCalculator.shared
 
-    // MARK: - Tests de overrides (deterministas — no dependen de tablas)
+    // MARK: - Riesgo alto automático
 
-    func testOverride_EstablishedCVD() {
+    func testAutoHigh_EstablishedCVD() {
         var p = Patient()
-        p.age = 55
-        p.sex = .male
-        p.sbp = 135
         p.hasEstablishedCVD = true
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .alto)
-        XCTAssertNil(result.riskPercent, "Con override no debe calcularse % de tabla")
-        XCTAssertNotNil(result.overrideReason)
+        let r = calculator.calculate(patient: p)
+        XCTAssertTrue(r.isAutoHigh)
+        XCTAssertEqual(r.category, .alto)
+        XCTAssertFalse(r.autoHighReasons.isEmpty)
+        XCTAssertFalse(r.needsExternalStratification)
     }
 
-    func testOverride_DM2WithOrganDamage() {
+    func testAutoHigh_Diabetes() {
         var p = Patient()
-        p.age = 60
-        p.sex = .female
         p.hasDiabetes = true
+        let r = calculator.calculate(patient: p)
+        XCTAssertTrue(r.isAutoHigh)
+        XCTAssertEqual(r.category, .alto)
+    }
+
+    func testAutoHigh_RecentMI() {
+        var p = Patient()
+        p.hasRecentMI = true
+        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
+    }
+
+    func testAutoHigh_HeartFailure() {
+        var p = Patient()
+        p.hasHeartFailure = true
+        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
+    }
+
+    func testAutoHigh_DM2OrganDamage() {
+        var p = Patient()
         p.hasDM2WithOrganDamage = true
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .alto)
+        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 
-    func testOverride_AdvancedCKD() {
+    func testAutoHigh_AdvancedCKD_flag() {
         var p = Patient()
-        p.age = 65
-        p.sex = .male
         p.hasAdvancedCKD = true
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .alto)
+        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 
-    func testOverride_eGFR_Below45() {
+    func testAutoHigh_eGFRBelow45() {
         var p = Patient()
-        p.age = 58
-        p.sex = .female
-        p.eGFR = 38.0
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .alto)
+        p.eGFR = 38
+        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 
-    func testNoOverride_HealthyPatient() {
+    func testAutoHigh_RACAboveA3() {
         var p = Patient()
-        p.age = 50
-        p.sex = .male
-        p.sbp = 125
-        p.smoker = false
-        p.hasDiabetes = false
-        p.hasEstablishedCVD = false
-        p.hasDM2WithOrganDamage = false
-        p.hasAdvancedCKD = false
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertFalse(result.overrideApplied)
-        // El % dependerá de las tablas — solo verificamos que no hubo override.
+        p.racMgG = 350
+        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 
-    // MARK: - Tests de rango de edad
-
-    func testAgeOutOfRange_Below40() {
+    func testMultipleConditions_listsAllReasons() {
         var p = Patient()
-        p.age = 35
-        p.sbp = 130
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertFalse(result.warnings.isEmpty, "Debe emitir advertencia por edad fuera de rango")
+        p.hasDiabetes = true
+        p.hasEstablishedCVD = true
+        let r = calculator.calculate(patient: p)
+        XCTAssertTrue(r.isAutoHigh)
+        XCTAssertGreaterThanOrEqual(r.autoHighReasons.count, 2)
     }
 
-    func testAgeOutOfRange_Above74() {
+    // MARK: - Sin condición automática
+
+    func testNoAutoHigh_NeedsStratification() {
+        let p = Patient() // sin condiciones
+        let r = calculator.calculate(patient: p)
+        XCTAssertFalse(r.isAutoHigh)
+        XCTAssertNil(r.category)
+        XCTAssertTrue(r.needsExternalStratification)
+    }
+
+    func testNoAutoHigh_ManualCategoryRespected() {
         var p = Patient()
-        p.age = 80
-        p.sbp = 140
-
-        let result = calculator.calculate(patient: p)
-
-        XCTAssertFalse(result.warnings.isEmpty)
+        p.manualRiskCategory = .moderado
+        let r = calculator.calculate(patient: p)
+        XCTAssertFalse(r.isAutoHigh)
+        XCTAssertEqual(r.category, .moderado)
+        XCTAssertFalse(r.needsExternalStratification)
+        XCTAssertFalse(r.isHigh)
     }
 
-    // MARK: - Tests de categorización (3 niveles — OT PSCV 2017 / Vía Clínica HTA)
-    // Cortes: Bajo <5%, Moderado 5–<10%, Alto ≥10%.
-    // [CONFIRMAR corte Bajo/Moderado con OT PSCV 2017 al cargar tablas OMS 2019.]
-
-    func testCategoryFromPercent_Bajo() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 0), .bajo)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 4), .bajo)
+    func testManualAlto_isHigh() {
+        var p = Patient()
+        p.manualRiskCategory = .alto
+        XCTAssertTrue(calculator.calculate(patient: p).isHigh)
     }
 
-    func testCategoryFromPercent_Moderado() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 5), .moderado)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 9), .moderado)
-    }
+    // MARK: - Categorías
 
-    func testCategoryFromPercent_Alto() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 10), .alto)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 30), .alto)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 50), .alto)
-    }
-
-    // MARK: - Tests de bandas de lookup
-
-    func testSBPBandMapping() {
-        XCTAssertEqual(SBPBand.from(sbp: 115), .lt120)
-        XCTAssertEqual(SBPBand.from(sbp: 130), .b120_139)
-        XCTAssertEqual(SBPBand.from(sbp: 150), .b140_159)
-        XCTAssertEqual(SBPBand.from(sbp: 170), .b160_179)
-        XCTAssertEqual(SBPBand.from(sbp: 185), .ge180)
-    }
-
-    func testAgeBandMapping() {
-        XCTAssertEqual(AgeBand.from(age: 40), .a40_44)
-        XCTAssertEqual(AgeBand.from(age: 44), .a40_44)
-        XCTAssertEqual(AgeBand.from(age: 50), .a50_54)
-        XCTAssertEqual(AgeBand.from(age: 74), .a70_74)
-        XCTAssertNil(AgeBand.from(age: 75))
-        XCTAssertNil(AgeBand.from(age: 39))
-    }
-
-    func testCholesterolBandMapping() {
-        XCTAssertEqual(CholesterolBand.from(mgdL: 140), .lt155)
-        XCTAssertEqual(CholesterolBand.from(mgdL: 180), .b155_193)
-        XCTAssertEqual(CholesterolBand.from(mgdL: 210), .b194_232)
-        XCTAssertEqual(CholesterolBand.from(mgdL: 250), .b233_271)
-        XCTAssertEqual(CholesterolBand.from(mgdL: 280), .ge272)
+    func testRiskCategoryOrdering() {
+        XCTAssertTrue(RiskCategory.bajo < RiskCategory.moderado)
+        XCTAssertTrue(RiskCategory.moderado < RiskCategory.alto)
+        XCTAssertEqual(RiskCategory.allCases.count, 3)
     }
 }

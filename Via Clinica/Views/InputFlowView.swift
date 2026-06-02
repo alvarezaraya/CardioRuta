@@ -1,6 +1,9 @@
 import SwiftUI
 
 // MARK: - Flujo de ingreso de datos (paso a paso)
+// El PRIMER paso es la pesquisa prioritaria de condiciones de riesgo alto automático:
+// si alguna está presente, se puede ver el resultado de inmediato (se omiten los demás
+// indicadores) sin dejar de poder ingresar datos para las recomendaciones de tratamiento.
 
 struct InputFlowView: View {
     @Environment(\.dismiss) private var dismiss
@@ -10,27 +13,34 @@ struct InputFlowView: View {
 
     private let totalSteps = 4
 
+    /// ¿Hay alguna condición de riesgo alto automático marcada?
+    private var autoHighActive: Bool {
+        patient.hasDiabetes
+            || patient.hasEstablishedCVD
+            || patient.hasRecentMI
+            || patient.hasHeartFailure
+            || patient.hasDM2WithOrganDamage
+            || patient.hasAdvancedCKD
+            || (patient.eGFR.map { $0 < 45 } ?? false)
+            || (patient.racMgG.map { $0 > 300 } ?? false)
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // Barra de progreso
                 ProgressView(value: Double(step + 1), total: Double(totalSteps))
-                    .padding(.horizontal)
-                    .padding(.top, 8)
+                    .padding(.horizontal).padding(.top, 8)
 
                 Text("Paso \(step + 1) de \(totalSteps)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                    .font(.caption).foregroundStyle(.secondary).padding(.top, 4)
 
-                // Contenido por paso
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         switch step {
-                        case 0: stepDemograficos
-                        case 1: stepFactoresRiesgo
-                        case 2: stepOverrides
-                        case 3: stepOpcionales
+                        case 0: stepPesquisa
+                        case 1: stepDemografia
+                        case 2: stepRenal
+                        case 3: stepTratamiento
                         default: EmptyView()
                         }
                     }
@@ -39,19 +49,15 @@ struct InputFlowView: View {
 
                 Divider()
 
-                // Navegación
                 HStack(spacing: 16) {
                     if step > 0 {
-                        Button("Atrás") { step -= 1 }
-                            .buttonStyle(.bordered)
+                        Button("Atrás") { step -= 1 }.buttonStyle(.bordered)
                     }
                     Spacer()
                     if step < totalSteps - 1 {
-                        Button("Siguiente") { step += 1 }
-                            .buttonStyle(.borderedProminent)
+                        Button("Siguiente") { step += 1 }.buttonStyle(.borderedProminent)
                     } else {
-                        Button("Ver resultado") { showResult = true }
-                            .buttonStyle(.borderedProminent)
+                        Button("Ver resultado") { showResult = true }.buttonStyle(.borderedProminent)
                     }
                 }
                 .padding()
@@ -69,138 +75,115 @@ struct InputFlowView: View {
         }
     }
 
-    // MARK: - Paso 1: Datos demográficos
+    // MARK: - Paso 1: Pesquisa prioritaria de riesgo alto automático
 
     @ViewBuilder
-    private var stepDemograficos: some View {
-        SectionHeader(title: "Datos del paciente", subtitle: "Variables para el cálculo de riesgo CV")
+    private var stepPesquisa: some View {
+        SectionHeader(
+            title: "Pesquisa de riesgo alto",
+            subtitle: "Condiciones que, por sí solas, determinan Riesgo Alto. Pregúntelas primero."
+        )
 
-        LabeledRow(label: "Sexo") {
-            Picker("Sexo", selection: $patient.sex) {
-                ForEach(Sex.allCases) { s in
-                    Text(s.rawValue).tag(s)
+        InfoBanner(text: "Si alguna está presente, el resultado será Riesgo Alto y se omiten los demás indicadores.")
+
+        Group {
+            Toggle("Diabetes Mellitus 2", isOn: $patient.hasDiabetes)
+            Toggle("ECV establecida (IAM, AVC, angina, revascularización, EAP)", isOn: $patient.hasEstablishedCVD)
+            Toggle("Infarto agudo al miocardio (IAM)", isOn: $patient.hasRecentMI)
+            Toggle("Insuficiencia cardíaca", isOn: $patient.hasHeartFailure)
+            Toggle("DM2 con daño de órgano blanco", isOn: $patient.hasDM2WithOrganDamage)
+            Toggle("ERC avanzada (VFGe <45 o RAC >300 mg/g)", isOn: $patient.hasAdvancedCKD)
+        }
+
+        if autoHighActive {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Riesgo Alto", systemImage: "bolt.fill")
+                    .font(.headline).foregroundStyle(.red)
+                Text("Puede ver el resultado ahora; los demás indicadores se omiten. También puede continuar para obtener las recomendaciones de tratamiento.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button {
+                    showResult = true
+                } label: {
+                    Label("Ver resultado ahora", systemImage: "arrow.right.circle.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.red)
+            }
+            .padding()
+            .background(Color.red.opacity(0.1))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    // MARK: - Paso 2: Demografía y presión arterial
+
+    @ViewBuilder
+    private var stepDemografia: some View {
+        SectionHeader(title: "Datos del paciente", subtitle: "Edad y presión arterial")
+
+        LabeledRow(label: "Edad: \(patient.age) años") {
+            Slider(value: Binding(get: { Double(patient.age) },
+                                  set: { patient.age = Int($0) }), in: 18...100, step: 1)
+        }
+
+        LabeledRow(label: "PAS (mmHg): \(patient.sbp)") {
+            Slider(value: Binding(get: { Double(patient.sbp) },
+                                  set: { patient.sbp = Int($0) }), in: 90...220, step: 5)
+        }
+
+        LabeledRow(label: "PAD (mmHg): \(patient.dbp ?? 80)") {
+            Slider(value: Binding(get: { Double(patient.dbp ?? 80) },
+                                  set: { patient.dbp = Int($0) }), in: 50...140, step: 5)
+        }
+
+        if patient.age >= 80 {
+            InfoBanner(text: "≥80 años: la Vía Clínica HTA estandarizada no aplica (manejo individualizado).")
+        }
+
+        // Estratificación manual del RCV (solo si NO hay riesgo alto automático)
+        if !autoHighActive {
+            Divider()
+            Text("Estratificación de RCV")
+                .font(.headline)
+            Text("Sin condiciones de riesgo alto automático. Estratifique con la calculadora HEARTS / OT PSCV 2017 e ingrese el nivel.")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("RCV", selection: Binding(
+                get: { patient.manualRiskCategory },
+                set: { patient.manualRiskCategory = $0 }
+            )) {
+                Text("No estratificado").tag(RiskCategory?.none)
+                ForEach(RiskCategory.allCases) { c in
+                    Text(c.shortName).tag(RiskCategory?.some(c))
                 }
             }
             .pickerStyle(.segmented)
         }
-
-        LabeledRow(label: "Edad: \(patient.age) años") {
-            Slider(value: Binding(
-                get: { Double(patient.age) },
-                set: { patient.age = Int($0) }
-            ), in: 30...85, step: 1)
-        }
-
-        LabeledRow(label: "PAS (mmHg): \(patient.sbp)") {
-            Slider(value: Binding(
-                get: { Double(patient.sbp) },
-                set: { patient.sbp = Int($0) }
-            ), in: 90...220, step: 5)
-        }
-
-        LabeledRow(label: "PAD (mmHg): \(patient.dbp ?? 80)") {
-            Slider(value: Binding(
-                get: { Double(patient.dbp ?? 80) },
-                set: { patient.dbp = Int($0) }
-            ), in: 50...140, step: 5)
-        }
-
-        if patient.age < 40 || patient.age > 74 {
-            InfoBanner(text: "Las tablas OMS 2019 cubren 40-74 años. Fuera de ese rango se aplicará juicio clínico.")
-        }
-        if patient.age >= 80 {
-            InfoBanner(text: "≥80 años: la Vía Clínica HTA estandarizada no aplica (manejo individualizado).")
-        }
     }
 
-    // MARK: - Paso 2: Factores de riesgo CV
+    // MARK: - Paso 3: Datos renales (ERC)
 
     @ViewBuilder
-    private var stepFactoresRiesgo: some View {
-        SectionHeader(title: "Factores de riesgo", subtitle: "Para motor de riesgo OMS 2019")
+    private var stepRenal: some View {
+        SectionHeader(title: "Función renal", subtitle: "Para estadiaje de ERC y umbral de tratamiento — Vía Clínica ERC MINSAL")
 
-        Toggle("Fumador activo", isOn: $patient.smoker)
-        Toggle("Diabetes mellitus tipo 2", isOn: $patient.hasDiabetes)
+        Toggle("ERC confirmada (VFGe<60 o RAC≥30, ≥3 meses)", isOn: $patient.hasEstablishedCKD)
+        Toggle("Albuminuria ≥30 mg/g", isOn: $patient.hasAlbuminuria)
+        Text("Reduce el umbral de inicio de tratamiento HTA a PAS ≥130 mmHg.")
+            .font(.caption).foregroundStyle(.secondary).padding(.leading)
 
         Divider()
 
-        Text("Colesterol total (opcional)")
-            .font(.headline)
-
-        Toggle("Ingresar colesterol total", isOn: Binding(
-            get: { patient.totalCholesterolMgdL != nil },
-            set: { patient.totalCholesterolMgdL = $0 ? 190 : nil }
-        ))
-
-        if let chol = patient.totalCholesterolMgdL {
-            LabeledRow(label: "Colesterol total: \(chol) mg/dL") {
-                Slider(value: Binding(
-                    get: { Double(chol) },
-                    set: { patient.totalCholesterolMgdL = Int($0) }
-                ), in: 100...400, step: 5)
-            }
-        } else {
-            Text("Si no hay laboratorio disponible, se usará la tabla OMS sin colesterol.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    // MARK: - Paso 3: Condiciones de riesgo alto (overrides)
-
-    @ViewBuilder
-    private var stepOverrides: some View {
-        SectionHeader(
-            title: "Condiciones de riesgo alto",
-            subtitle: "Estas condiciones determinan riesgo alto independientemente de la tabla"
-        )
-
-        InfoBanner(text: "Si alguna aplica, el resultado será Riesgo Alto sin consultar la tabla OMS.")
-
-        Toggle("ECV establecida", isOn: $patient.hasEstablishedCVD)
-        Text("IAM previo, AVC isquémico, angina, revascularización, EAP")
-            .font(.caption).foregroundStyle(.secondary).padding(.leading)
-
-        Toggle("DM2 con daño de órgano blanco", isOn: $patient.hasDM2WithOrganDamage)
-        Text("Nefropatía diabética, retinopatía, neuropatía autonómica o EVP")
-            .font(.caption).foregroundStyle(.secondary).padding(.leading)
-
-        Toggle("ERC avanzada (eGFR <45 o A3)", isOn: $patient.hasAdvancedCKD)
-        Text("ERC estadio ≥3b o albuminuria ≥300 mg/g — Vía Clínica ERC MINSAL")
-            .font(.caption).foregroundStyle(.secondary).padding(.leading)
-    }
-
-    // MARK: - Paso 4: Datos opcionales para módulos HTA y DM2
-
-    @ViewBuilder
-    private var stepOpcionales: some View {
-        SectionHeader(title: "Datos para módulo HTA", subtitle: "Determinan grupo, meta de PA y criterios de exclusión — Vía Clínica HTA MINSAL")
-
-        Group {
-            Toggle("Enfermedad renal crónica (ERC)", isOn: $patient.hasEstablishedCKD)
-            Text("Grupo HTA+ERC: meta <130/80 + estatina moderada")
-                .font(.caption).foregroundStyle(.secondary).padding(.leading)
-            Toggle("Albuminuria ≥30 mg/g", isOn: $patient.hasAlbuminuria)
-            Text("Reduce el umbral de inicio a PAS ≥130 mmHg")
-                .font(.caption).foregroundStyle(.secondary).padding(.leading)
-        }
-
-        Divider()
-
-        Toggle("Ingresar eGFR", isOn: Binding(
+        Toggle("Ingresar VFGe (eGFR)", isOn: Binding(
             get: { patient.eGFR != nil },
             set: { patient.eGFR = $0 ? 60 : nil }
         ))
-
         if let egfr = patient.eGFR {
-            LabeledRow(label: "eGFR: \(Int(egfr)) mL/min/1.73m²") {
-                Slider(value: Binding(
-                    get: { egfr },
-                    set: { patient.eGFR = $0 }
-                ), in: 5...120, step: 1)
+            LabeledRow(label: "VFGe: \(Int(egfr)) mL/min/1.73m²") {
+                Slider(value: Binding(get: { egfr }, set: { patient.eGFR = $0 }), in: 5...120, step: 1)
             }
-            if egfr < 30 {
-                Text("eGFR <30 (ERC etapa 4-5): la Vía Clínica HTA no aplica.")
+            if egfr < 45 {
+                Text("VFGe <45: ERC avanzada → Riesgo Alto automático.")
                     .font(.caption).foregroundStyle(.red).padding(.leading)
             }
         }
@@ -211,35 +194,36 @@ struct InputFlowView: View {
         ))
         if let rac = patient.racMgG {
             LabeledRow(label: "RAC: \(rac) mg/g") {
-                Slider(value: Binding(
-                    get: { Double(rac) },
-                    set: { patient.racMgG = Int($0) }
-                ), in: 0...1000, step: 5)
+                Slider(value: Binding(get: { Double(rac) },
+                                      set: { patient.racMgG = Int($0) }), in: 0...1000, step: 5)
             }
             Text("VFGe y RAC permiten estadificar la ERC (mapa de progresión KDIGO).")
                 .font(.caption).foregroundStyle(.secondary).padding(.leading)
         }
+    }
 
-        Divider()
+    // MARK: - Paso 4: Datos para tratamiento (HTA exclusiones y DM2)
+
+    @ViewBuilder
+    private var stepTratamiento: some View {
+        SectionHeader(title: "Datos para tratamiento", subtitle: "Exclusiones de la Vía Clínica HTA y datos de DM2")
+
         Text("Criterios de exclusión de la Vía Clínica HTA")
             .font(.headline)
         Group {
             Toggle("Mujer en edad fértil o embarazada", isOn: $patient.isPregnantOrChildbearing)
-            Toggle("IAM (indicación perentoria)", isOn: $patient.hasRecentMI)
-            Toggle("Insuficiencia cardíaca (indicación perentoria)", isOn: $patient.hasHeartFailure)
             Toggle("Insuficiencia hepática grave", isOn: $patient.hasSevereHepaticImpairment)
             Toggle("Alergia a losartán / amlodipino / HCT", isOn: $patient.allergyToProtocolDrugs)
         }
+        Text("IAM e IC ya se ingresan en la pesquisa de riesgo alto (paso 1).")
+            .font(.caption).foregroundStyle(.secondary).padding(.leading)
 
         if patient.hasDiabetes {
             Divider()
-            Text("Datos para módulo DM2")
-                .font(.headline)
+            Text("Datos para módulo DM2").font(.headline)
             Toggle("Sintomática con baja de peso no intencionada", isOn: $patient.hasWeightLossOrSymptoms)
-            Text("Baja de peso y/o HbA1c >10% → columna C (Insulina basal + MET)")
+            Text("Baja de peso y/o HbA1c >10% → columna C (Insulina basal + MET).")
                 .font(.caption).foregroundStyle(.secondary).padding(.leading)
-            Toggle("Criterios de fragilidad", isOn: $patient.isFragile)
-            Toggle("Riesgo de hipoglucemia", isOn: $patient.hasHypoglycemiaRisk)
 
             Toggle("Ingresar HbA1c", isOn: Binding(
                 get: { patient.hba1c != nil },
@@ -247,10 +231,8 @@ struct InputFlowView: View {
             ))
             if let hba1c = patient.hba1c {
                 LabeledRow(label: "HbA1c: \(String(format: "%.1f", hba1c))%") {
-                    Slider(value: Binding(
-                        get: { hba1c },
-                        set: { patient.hba1c = $0 }
-                    ), in: 5.0...15.0, step: 0.1)
+                    Slider(value: Binding(get: { hba1c },
+                                          set: { patient.hba1c = $0 }), in: 5.0...15.0, step: 0.1)
                 }
             }
         }
@@ -262,7 +244,6 @@ struct InputFlowView: View {
 private struct SectionHeader: View {
     let title: String
     let subtitle: String
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.title2.bold())
@@ -274,7 +255,6 @@ private struct SectionHeader: View {
 private struct LabeledRow<Content: View>: View {
     let label: String
     let content: () -> Content
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.subheadline.weight(.medium))

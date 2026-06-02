@@ -17,23 +17,23 @@ final class HypertensionProtocol {
     // FUENTE: Sección C, "Protocolo de tratamiento". Cada paso se reevalúa al mes.
     // *Losartán cada 24 h respaldado en doi:10.1371/journal.pone.0243371 (mejora adherencia).
 
-    private let treatmentSteps: [HTATreatmentStep] = [
-        HTATreatmentStep(
+    private let treatmentSteps: [TreatmentStep] = [
+        TreatmentStep(
             number: 1,
             regimen: "Losartán 50 mg/día + Amlodipino 5 mg/día",
             detail: "Iniciar al confirmar el diagnóstico. Reevaluar en 1 mes."
         ),
-        HTATreatmentStep(
+        TreatmentStep(
             number: 2,
             regimen: "Losartán 100 mg/día + Amlodipino 10 mg/día",
             detail: "Si está fuera de meta tras repetir la medición. Reevaluar en 1 mes."
         ),
-        HTATreatmentStep(
+        TreatmentStep(
             number: 3,
             regimen: "Losartán 100 mg/día + Amlodipino 10 mg/día + Hidroclorotiazida 25 mg/día",
             detail: "Si está fuera de meta tras repetir la medición. Reevaluar en 1 mes."
         ),
-        HTATreatmentStep(
+        TreatmentStep(
             number: 4,
             regimen: "Losartán 100 mg/día + Amlodipino 10 mg/día + Hidroclorotiazida 50 mg/día",
             detail: "Si está fuera de meta tras repetir la medición. Reevaluar en 1 mes."
@@ -120,7 +120,7 @@ final class HypertensionProtocol {
         // Umbral de inicio reducido a PAS ≥130 si DM, albuminuria, RCV alto o ECV establecida
         let lowerThreshold = patient.hasDiabetes
             || patient.hasAlbuminuria
-            || riskResult.category >= .alto
+            || riskResult.isHigh
             || patient.hasEstablishedCVD
         let thresholdSBP = lowerThreshold ? 130 : 140
         let thresholdText = lowerThreshold
@@ -193,7 +193,7 @@ final class HypertensionProtocol {
     //   - RCV alto:            seguimiento mínimo cada 3 meses; suministro de medicación para 3 meses.
 
     private func followUpText(riskResult: RiskResult) -> String {
-        if riskResult.category >= .alto {
+        if riskResult.isHigh {
             return "RCV alto: seguimiento mínimo cada 3 meses. Suministro de medicación para 3 meses."
         }
         return "RCV bajo o moderado: seguimiento mínimo cada 6 meses. Suministro de medicación para 3 meses."

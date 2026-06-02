@@ -10,7 +10,7 @@ struct ConductView: View {
         HypertensionProtocol.shared.evaluate(patient: patient, riskResult: riskResult)
     }
     private var diabetesConduct: DiabetesConduct? {
-        DiabetesModule.shared.evaluate(patient: patient, riskResult: riskResult)
+        DiabetesModule.shared.evaluate(patient: patient)
     }
     private var ckdConduct: CKDConduct? {
         CKDModule.shared.evaluate(patient: patient)
@@ -60,7 +60,7 @@ struct ConductView: View {
             "Reducción de ingesta de sodio (<5 g/día de sal).",
             "Reducción del consumo de alcohol."
         ]
-        if riskResult.category >= .alto {
+        if riskResult.isHigh {
             recs.append("Farmacoterapia indicada — revisar módulos específicos.")
         }
         return recs
@@ -74,6 +74,8 @@ struct ConductView: View {
             return "Control en 3-6 meses con intervención intensiva en FRCV. Reevaluar respuesta y farmacoterapia."
         case .alto:
             return "Control en 1-3 meses. Farmacoterapia indicada; metas estrictas por módulo. RCV alto: seguimiento mínimo cada 3 meses (Vía Clínica HTA)."
+        case .none:
+            return "RCV no estratificado. Use la calculadora HEARTS / OT PSCV 2017 para determinar el nivel y la conducta de seguimiento."
         }
     }
 }
@@ -119,7 +121,7 @@ private struct HTAConductCard: View {
                 Text("Algoritmo escalonado (reevaluar cada 1 mes)")
                     .font(.subheadline.weight(.semibold))
                 ForEach(conduct.steps) { step in
-                    HTAStepRow(step: step, dimmed: !conduct.applies)
+                    StepRow(number: step.number, regimen: step.regimen, detail: step.detail, dimmed: !conduct.applies)
                 }
                 ReferralBanner(reason: conduct.referralNote)
 
@@ -150,25 +152,6 @@ private struct HTAConductCard: View {
                 SourceFooter(text: "FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile (RCV según OT PSCV 2017)")
             }
         }
-    }
-}
-
-private struct HTAStepRow: View {
-    let step: HTATreatmentStep
-    let dimmed: Bool
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("\(step.number)")
-                .font(.headline)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.accentColor.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(step.regimen).font(.footnote.weight(.semibold))
-                Text(step.detail).font(.caption2).foregroundStyle(.secondary)
-            }
-        }
-        .opacity(dimmed ? 0.4 : 1.0)
-        .padding(.vertical, 2)
     }
 }
 
@@ -287,131 +270,9 @@ private struct CKDConductCard: View {
     }
 }
 
-// MARK: - Componentes compartidos para DM2 / ERC
-
-private struct ExclusionBanner: View {
-    let title: String
-    let reasons: [String]
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: "xmark.octagon.fill")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
-            ForEach(reasons, id: \.self) { r in
-                BulletRow(text: r, color: .red)
-            }
-        }
-        .padding(8)
-        .background(Color.red.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-private struct StepRow: View {
-    let number: Int
-    let regimen: String
-    let detail: String
-    let dimmed: Bool
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("\(number)")
-                .font(.headline)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.accentColor.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(regimen).font(.footnote.weight(.semibold))
-                Text(detail).font(.caption2).foregroundStyle(.secondary)
-            }
-        }
-        .opacity(dimmed ? 0.4 : 1.0)
-        .padding(.vertical, 2)
-    }
-}
-
-private struct CollapsibleList: View {
-    let title: String
-    let items: [String]
-    var color: Color = .primary
-    var body: some View {
-        DisclosureGroup(title) {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(items, id: \.self) { item in
-                    BulletRow(text: item, color: color)
-                }
-            }
-            .padding(.top, 4)
-        }
-        .font(.subheadline)
-    }
-}
-
-// MARK: - Componentes reutilizables
-
-struct ConductCard<Content: View>: View {
-    let title: String
-    let icon: String
-    let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: icon)
-                .font(.headline)
-            content()
-        }
-        .padding()
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-    }
-}
-
-private struct InfoRow: View {
-    let label: String
-    let value: String
-    var body: some View {
-        HStack(alignment: .top) {
-            Text(label).font(.footnote).foregroundStyle(.secondary).frame(width: 140, alignment: .leading)
-            Text(value).font(.footnote.weight(.medium)).multilineTextAlignment(.leading)
-            Spacer()
-        }
-    }
-}
-
-private struct BulletRow: View {
-    let text: String
-    var color: Color = .primary
-    var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Circle().fill(color).frame(width: 5, height: 5).padding(.top, 6)
-            Text(text).font(.footnote).foregroundStyle(color == .primary ? Color.primary : color)
-        }
-    }
-}
-
-private struct ReferralBanner: View {
-    let reason: String
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "arrow.up.right.circle.fill").foregroundStyle(.red)
-            Text("Derivación indicada: \(reason)").font(.caption).foregroundStyle(.red)
-        }
-        .padding(8)
-        .background(Color.red.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-private struct SourceFooter: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.system(size: 9))
-            .foregroundStyle(.tertiary)
-            .padding(.top, 4)
-    }
-}
-
 #Preview {
     ScrollView {
-        ConductView(patient: Patient(), riskResult: .fromTable(percent: 22))
+        ConductView(patient: Patient(), riskResult: .autoHigh(reasons: ["Diabetes Mellitus 2"]))
             .padding()
     }
 }

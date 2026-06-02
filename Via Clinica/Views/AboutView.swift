@@ -17,19 +17,14 @@ struct AboutView: View {
                 // MARK: Fuentes clínicas
                 Section {
                     SourceRow(
-                        title: "Motor de riesgo CV",
-                        detail: "Tablas OMS 2019 (WHO CVD risk charts, Lancet Glob Health 2019). Región AMR-B / \"Sur\" (incluye Chile). Las mismas utilizadas en CardioCal (OPS).",
-                        status: "⚠️ Tablas pendientes de extracción desde fuente primaria"
+                        title: "Estratificación de RCV",
+                        detail: "Pesquisa prioritaria de condiciones de riesgo alto automático (DM2, ECV establecida, IAM/IC, DM2 con daño de órgano blanco, ERC avanzada). Si alguna está presente, se omiten los demás indicadores. En su ausencia, estratificar con la calculadora HEARTS / OT PSCV 2017 (3 niveles: bajo/moderado/alto).",
+                        status: "Basado en las tres vías clínicas chilenas"
                     )
                     SourceRow(
                         title: "Tratamiento HTA",
                         detail: "Vía Clínica de Hipertensión Arterial — Para personal de salud (MINSAL / HEARTS Chile). Algoritmo escalonado Losartán + Amlodipino + Hidroclorotiazida, metas por grupo y criterios de exclusión transcritos del documento oficial.",
                         status: "Implementado fielmente desde el documento chileno"
-                    )
-                    SourceRow(
-                        title: "Categorías de riesgo",
-                        detail: "Orientación Técnica PSCV 2017 (MINSAL); 3 niveles: Bajo / Moderado / Alto (RCV alto = puntaje ≥10%).",
-                        status: "⚠️ Cortes porcentuales a confirmar en OT PSCV actualizada"
                     )
                     SourceRow(
                         title: "Diabetes Mellitus 2",
@@ -47,9 +42,9 @@ struct AboutView: View {
 
                 // MARK: Notas metodológicas
                 Section {
-                    Text("Las tablas OMS 2019 estiman riesgo CV GLOBAL (IAM + AVC + muerte CV), no riesgo coronario aislado. No son intercambiables con las tablas históricas Framingham-Icaza 2009 usadas en el PSCV tradicional.")
+                    Text("La estratificación de RCV prioriza la pesquisa de condiciones que, por sí solas, determinan Riesgo Alto (ECV establecida, DM2, IAM/IC, DM2 con daño de órgano blanco, ERC avanzada). Si alguna está presente, se omiten los demás indicadores y se entrega el riesgo final.")
                         .font(.footnote)
-                    Text("Ciertas condiciones determinan Riesgo Alto independientemente de la tabla (ECV establecida, DM2 con daño de órgano blanco, ERC avanzada). El motor aplica estos overrides antes de consultar la tabla.")
+                    Text("La app implementa exclusivamente las tres vías clínicas chilenas vigentes (HTA, DM2 y ERC). No incorpora tablas ni guías de otras fuentes.")
                         .font(.footnote)
                 } header: {
                     Text("Notas metodológicas")
@@ -58,7 +53,6 @@ struct AboutView: View {
                 // MARK: Versión
                 Section {
                     LabeledContent("Versión de la app", value: "0.1.0-alpha")
-                    LabeledContent("Tablas OMS 2019", value: "PENDIENTE — requiere extracción")
                     LabeledContent("Protocolo HTA", value: "Vía Clínica HTA MINSAL/HEARTS")
                     LabeledContent("Vía Clínica DM2", value: "MINSAL / HEARTS-D")
                     LabeledContent("Vía Clínica ERC", value: "MINSAL / GES")

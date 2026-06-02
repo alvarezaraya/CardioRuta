@@ -42,43 +42,53 @@ struct RiskResultView: View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(riskResult.category.color.opacity(0.2))
+                    .fill((riskResult.category?.color ?? .gray).opacity(0.2))
                     .frame(width: 120, height: 120)
-                VStack(spacing: 4) {
-                    if let pct = riskResult.riskPercent {
-                        Text("\(pct)%")
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
-                        Text("a 10 años")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(riskResult.category.color)
-                    }
-                }
+                Image(systemName: riskResult.category == nil ? "questionmark" : "heart.fill")
+                    .font(.system(size: 40))
+                    .foregroundStyle(riskResult.category?.color ?? .gray)
             }
 
             // Etiqueta textual (accesibilidad — no depender solo del color)
-            Text(riskResult.category.displayName)
-                .font(.title2.bold())
-                .foregroundStyle(riskResult.category.color)
+            if let category = riskResult.category {
+                Text(category.displayName)
+                    .font(.title2.bold())
+                    .foregroundStyle(category.color)
+                Text("Color: \(category.colorName)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("RCV no estratificado")
+                    .font(.title3.bold())
+                    .foregroundStyle(.secondary)
+            }
 
-            Text("Color: \(riskResult.category.colorName)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            if riskResult.overrideApplied, let reason = riskResult.overrideReason {
-                HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundStyle(.orange)
-                    Text(reason)
-                        .font(.footnote)
-                        .multilineTextAlignment(.leading)
+            // Pesquisa prioritaria: motivos del riesgo alto automático
+            if riskResult.isAutoHigh {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Riesgo Alto automático — se omiten los demás indicadores",
+                          systemImage: "bolt.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.red)
+                    ForEach(riskResult.autoHighReasons, id: \.self) { reason in
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.caption2).foregroundStyle(.red)
+                            Text(reason).font(.footnote).multilineTextAlignment(.leading)
+                        }
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .background(Color.orange.opacity(0.1))
+                .background(Color.red.opacity(0.1))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+
+            if riskResult.needsExternalStratification {
+                Text("Sin condiciones de riesgo alto automático. Estratifique el RCV con la calculadora HEARTS / OT PSCV 2017.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
         }
         .padding()

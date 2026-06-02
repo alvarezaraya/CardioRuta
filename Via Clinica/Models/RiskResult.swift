@@ -1,42 +1,54 @@
 import Foundation
 
-// MARK: - Resultado del cálculo de riesgo CV
+// MARK: - Resultado de la estratificación de RCV
 
 struct RiskResult {
-    /// Porcentaje estimado de riesgo CV global a 10 años (OMS 2019).
-    /// Nil si la tabla no cubre el rango del paciente.
-    let riskPercent: Int?
+    /// Categoría de RCV. `nil` cuando no se determinó automáticamente
+    /// (requiere estratificación con calculadora HEARTS / OT PSCV).
+    let category: RiskCategory?
 
-    /// Categoría final (puede diferir de lo que daría el % si se aplicó override).
-    let category: RiskCategory
+    /// true si una condición de pesquisa prioritaria fija el riesgo en Alto.
+    let isAutoHigh: Bool
 
-    /// Indica si la categoría fue determinada por override clínico (no por tabla).
-    let overrideApplied: Bool
+    /// Motivos por los que el riesgo es Alto automático (se muestran en la UI).
+    let autoHighReasons: [String]
 
-    /// Descripción del override activo, para mostrar en UI.
-    let overrideReason: String?
+    /// true si no hay condición automática y falta estratificar el RCV.
+    let needsExternalStratification: Bool
 
-    /// Advertencias clínicas adicionales (ej. tabla no cubre la edad).
     let warnings: [String]
 
-    // MARK: Constructores de conveniencia
+    /// Conveniencia: el paciente está en Riesgo Alto.
+    var isHigh: Bool { category == .alto }
 
-    static func fromTable(percent: Int, warnings: [String] = []) -> RiskResult {
+    // MARK: Constructores
+
+    static func autoHigh(reasons: [String]) -> RiskResult {
         RiskResult(
-            riskPercent: percent,
-            category: RiskCategory.from(riskPercent: percent),
-            overrideApplied: false,
-            overrideReason: nil,
-            warnings: warnings
+            category: .alto,
+            isAutoHigh: true,
+            autoHighReasons: reasons,
+            needsExternalStratification: false,
+            warnings: []
         )
     }
 
-    static func fromOverride(reason: String, warnings: [String] = []) -> RiskResult {
+    static func manual(_ category: RiskCategory) -> RiskResult {
         RiskResult(
-            riskPercent: nil,
-            category: .alto,
-            overrideApplied: true,
-            overrideReason: reason,
+            category: category,
+            isAutoHigh: false,
+            autoHighReasons: [],
+            needsExternalStratification: false,
+            warnings: []
+        )
+    }
+
+    static func undetermined(warnings: [String] = []) -> RiskResult {
+        RiskResult(
+            category: nil,
+            isAutoHigh: false,
+            autoHighReasons: [],
+            needsExternalStratification: true,
             warnings: warnings
         )
     }

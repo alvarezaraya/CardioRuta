@@ -45,7 +45,7 @@ final class DiabetesModule {
 
     // MARK: - Evaluación principal
 
-    func evaluate(patient: Patient, riskResult: RiskResult) -> DiabetesConduct? {
+    func evaluate(patient: Patient) -> DiabetesConduct? {
         guard patient.hasDiabetes else { return nil }
 
         let exclusions = exclusionReasons(patient: patient)
