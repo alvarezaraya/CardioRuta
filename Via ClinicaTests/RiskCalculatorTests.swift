@@ -25,7 +25,7 @@ final class RiskCalculatorTests: XCTestCase {
         let result = calculator.calculate(patient: p)
 
         XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .muyAlto)
+        XCTAssertEqual(result.category, .alto)
         XCTAssertNil(result.riskPercent, "Con override no debe calcularse % de tabla")
         XCTAssertNotNil(result.overrideReason)
     }
@@ -40,7 +40,7 @@ final class RiskCalculatorTests: XCTestCase {
         let result = calculator.calculate(patient: p)
 
         XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .muyAlto)
+        XCTAssertEqual(result.category, .alto)
     }
 
     func testOverride_AdvancedCKD() {
@@ -52,7 +52,7 @@ final class RiskCalculatorTests: XCTestCase {
         let result = calculator.calculate(patient: p)
 
         XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .muyAlto)
+        XCTAssertEqual(result.category, .alto)
     }
 
     func testOverride_eGFR_Below45() {
@@ -64,7 +64,7 @@ final class RiskCalculatorTests: XCTestCase {
         let result = calculator.calculate(patient: p)
 
         XCTAssertTrue(result.overrideApplied)
-        XCTAssertEqual(result.category, .muyAlto)
+        XCTAssertEqual(result.category, .alto)
     }
 
     func testNoOverride_HealthyPatient() {
@@ -106,28 +106,24 @@ final class RiskCalculatorTests: XCTestCase {
         XCTAssertFalse(result.warnings.isEmpty)
     }
 
-    // MARK: - Tests de categorización (requieren tablas cargadas)
-    // Actualmente marcan skip; descomentar y validar con CardioCal (OPS) una vez
-    // que risk_tables.json esté completo con datos OMS 2019.
+    // MARK: - Tests de categorización (3 niveles — OT PSCV 2017 / Vía Clínica HTA)
+    // Cortes: Bajo <5%, Moderado 5–<10%, Alto ≥10%.
+    // [CONFIRMAR corte Bajo/Moderado con OT PSCV 2017 al cargar tablas OMS 2019.]
 
     func testCategoryFromPercent_Bajo() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 5), .bajo)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 9), .bajo)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 0), .bajo)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 4), .bajo)
     }
 
     func testCategoryFromPercent_Moderado() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 10), .moderado)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 19), .moderado)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 5), .moderado)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 9), .moderado)
     }
 
     func testCategoryFromPercent_Alto() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 20), .alto)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 29), .alto)
-    }
-
-    func testCategoryFromPercent_MuyAlto() {
-        XCTAssertEqual(RiskCategory.from(riskPercent: 30), .muyAlto)
-        XCTAssertEqual(RiskCategory.from(riskPercent: 50), .muyAlto)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 10), .alto)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 30), .alto)
+        XCTAssertEqual(RiskCategory.from(riskPercent: 50), .alto)
     }
 
     // MARK: - Tests de bandas de lookup

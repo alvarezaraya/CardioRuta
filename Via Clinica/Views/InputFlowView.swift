@@ -98,8 +98,18 @@ struct InputFlowView: View {
             ), in: 90...220, step: 5)
         }
 
+        LabeledRow(label: "PAD (mmHg): \(patient.dbp ?? 80)") {
+            Slider(value: Binding(
+                get: { Double(patient.dbp ?? 80) },
+                set: { patient.dbp = Int($0) }
+            ), in: 50...140, step: 5)
+        }
+
         if patient.age < 40 || patient.age > 74 {
             InfoBanner(text: "Las tablas OMS 2019 cubren 40-74 años. Fuera de ese rango se aplicará juicio clínico.")
+        }
+        if patient.age >= 80 {
+            InfoBanner(text: "≥80 años: la Vía Clínica HTA estandarizada no aplica (manejo individualizado).")
         }
     }
 
@@ -136,16 +146,16 @@ struct InputFlowView: View {
         }
     }
 
-    // MARK: - Paso 3: Overrides de riesgo muy alto
+    // MARK: - Paso 3: Condiciones de riesgo alto (overrides)
 
     @ViewBuilder
     private var stepOverrides: some View {
         SectionHeader(
-            title: "Condiciones de riesgo muy alto",
-            subtitle: "Estas condiciones determinan riesgo muy alto independientemente de la tabla"
+            title: "Condiciones de riesgo alto",
+            subtitle: "Estas condiciones determinan riesgo alto independientemente de la tabla"
         )
 
-        InfoBanner(text: "Si alguna aplica, el resultado será Riesgo Muy Alto sin consultar la tabla OMS.")
+        InfoBanner(text: "Si alguna aplica, el resultado será Riesgo Alto sin consultar la tabla OMS.")
 
         Toggle("ECV establecida", isOn: $patient.hasEstablishedCVD)
         Text("IAM previo, AVC isquémico, angina, revascularización, EAP")
@@ -164,11 +174,15 @@ struct InputFlowView: View {
 
     @ViewBuilder
     private var stepOpcionales: some View {
-        SectionHeader(title: "Datos adicionales", subtitle: "Mejoran las recomendaciones de HTA y DM2 — todos opcionales")
+        SectionHeader(title: "Datos para módulo HTA", subtitle: "Determinan grupo, meta de PA y criterios de exclusión — Vía Clínica HTA MINSAL")
 
         Group {
-            Toggle("Insuficiencia cardíaca (IC con FEr)", isOn: $patient.hasHeartFailure)
-            Toggle("Proteinuria / microalbuminuria", isOn: $patient.hasProteinuria)
+            Toggle("Enfermedad renal crónica (ERC)", isOn: $patient.hasEstablishedCKD)
+            Text("Grupo HTA+ERC: meta <130/80 + estatina moderada")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading)
+            Toggle("Albuminuria ≥30 mg/g", isOn: $patient.hasAlbuminuria)
+            Text("Reduce el umbral de inicio a PAS ≥130 mmHg")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading)
         }
 
         Divider()
@@ -185,6 +199,21 @@ struct InputFlowView: View {
                     set: { patient.eGFR = $0 }
                 ), in: 5...120, step: 1)
             }
+            if egfr < 30 {
+                Text("eGFR <30 (ERC etapa 4-5): la Vía Clínica HTA no aplica.")
+                    .font(.caption).foregroundStyle(.red).padding(.leading)
+            }
+        }
+
+        Divider()
+        Text("Criterios de exclusión de la Vía Clínica HTA")
+            .font(.headline)
+        Group {
+            Toggle("Mujer en edad fértil o embarazada", isOn: $patient.isPregnantOrChildbearing)
+            Toggle("IAM (indicación perentoria)", isOn: $patient.hasRecentMI)
+            Toggle("Insuficiencia cardíaca (indicación perentoria)", isOn: $patient.hasHeartFailure)
+            Toggle("Insuficiencia hepática grave", isOn: $patient.hasSevereHepaticImpairment)
+            Toggle("Alergia a losartán / amlodipino / HCT", isOn: $patient.allergyToProtocolDrugs)
         }
 
         if patient.hasDiabetes {

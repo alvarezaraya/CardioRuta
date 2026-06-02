@@ -71,9 +71,7 @@ struct ConductView: View {
         case .moderado:
             return "Control en 3-6 meses con intervención intensiva en FRCV. Reevaluar respuesta y farmacoterapia."
         case .alto:
-            return "Control en 1-3 meses. Farmacoterapia indicada; metas estrictas por módulo."
-        case .muyAlto:
-            return "Control estrecho en 1 mes. Terapia combinada intensiva; metas más estrictas; derivar según criterios."
+            return "Control en 1-3 meses. Farmacoterapia indicada; metas estrictas por módulo. RCV alto: seguimiento mínimo cada 3 meses (Vía Clínica HTA)."
         }
     }
 }
@@ -84,22 +82,61 @@ private struct HTAConductCard: View {
     let conduct: HTAConduct
 
     var body: some View {
-        ConductCard(title: "Módulo HTA — HEARTS-Chile", icon: "waveform.path.ecg") {
+        ConductCard(title: "Módulo HTA — Vía Clínica MINSAL", icon: "waveform.path.ecg") {
             VStack(alignment: .leading, spacing: 10) {
+
+                // Exclusiones — "NO APLICA A:"
+                if !conduct.applies {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Vía clínica NO aplica a este paciente", systemImage: "xmark.octagon.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.red)
+                        ForEach(conduct.exclusionReasons, id: \.self) { reason in
+                            BulletRow(text: reason, color: .red)
+                        }
+                        Text("Maneje según la condición específica del paciente o derive al nivel correspondiente.")
+                            .font(.caption).foregroundStyle(.red)
+                    }
+                    .padding(8)
+                    .background(Color.red.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    Divider()
+                }
+
+                InfoRow(label: "Grupo", value: conduct.patientGroup)
+                InfoRow(label: "Umbral de inicio", value: conduct.treatmentThreshold)
                 InfoRow(label: "Meta de PA", value: conduct.bpTarget)
-                InfoRow(label: "Paso terapéutico", value: "Paso \(conduct.currentStep)")
+                if conduct.aspirinIndicated {
+                    InfoRow(label: "Antiagregación", value: "Ácido acetilsalicílico 100 mg/día")
+                }
+                if let statin = conduct.statinRecommendation {
+                    InfoRow(label: "Estatina", value: statin)
+                }
 
                 Divider()
-                Text("Fármacos recomendados")
+                Text("Algoritmo escalonado (reevaluar cada 1 mes)")
                     .font(.subheadline.weight(.semibold))
-
-                ForEach(conduct.recommendedDrugs) { drug in
-                    DrugRow(drug: drug)
+                ForEach(conduct.steps) { step in
+                    HTAStepRow(step: step, dimmed: !conduct.applies)
                 }
+                ReferralBanner(reason: conduct.referralNote)
 
-                if conduct.referralIndicated, let reason = conduct.referralReason {
-                    ReferralBanner(reason: reason)
+                Divider()
+                InfoRow(label: "Seguimiento", value: conduct.followUp)
+
+                DisclosureGroup("Medidas de estilo de vida y vacunación") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(conduct.lifestyle, id: \.self) { item in
+                            BulletRow(text: item)
+                        }
+                        Divider()
+                        ForEach(conduct.vaccinations, id: \.self) { item in
+                            BulletRow(text: item, color: .blue)
+                        }
+                    }
+                    .padding(.top, 4)
                 }
+                .font(.subheadline)
 
                 if !conduct.notes.isEmpty {
                     Divider()
@@ -108,9 +145,28 @@ private struct HTAConductCard: View {
                     }
                 }
 
-                SourceFooter(text: "FUENTE: Protocolo HEARTS-Chile, ORD. 3983/2021; Vía Clínica HTA MINSAL")
+                SourceFooter(text: "FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile (RCV según OT PSCV 2017)")
             }
         }
+    }
+}
+
+private struct HTAStepRow: View {
+    let step: HTATreatmentStep
+    let dimmed: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(step.number)")
+                .font(.headline)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Color.accentColor.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(step.regimen).font(.footnote.weight(.semibold))
+                Text(step.detail).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .opacity(dimmed ? 0.4 : 1.0)
+        .padding(.vertical, 2)
     }
 }
 

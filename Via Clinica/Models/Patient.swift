@@ -30,11 +30,18 @@ struct Patient {
     var hasDM2WithOrganDamage: Bool = false  // DM2 + nefropatía, retinopatía, neuropatía clínica
     var hasAdvancedCKD: Bool = false         // ERC estadio ≥3b (eGFR <45) O albuminuria A3
 
-    // MARK: Variables para módulo HTA (Módulo 2)
+    // MARK: Variables para módulo HTA (Vía Clínica HTA MINSAL / HEARTS Chile)
     var dbp: Int? = nil               // PAD mmHg
-    var hasHeartFailure: Bool = false // IC con FE reducida — guía selección de fármacos
-    var hasProteinuria: Bool = false  // Proteinuria clínica — prefiere IECA/ARA-II
-    var eGFR: Double? = nil           // mL/min/1.73m² — ajuste de dosis y contraindicaciones
+    var hasAlbuminuria: Bool = false  // Albuminuria ≥30 mg/g → umbral de inicio PAS ≥130
+    var hasEstablishedCKD: Bool = false // ERC (cualquier etapa) → meta <130/80 + estatina moderada
+    var eGFR: Double? = nil           // mL/min/1.73m² — para detectar ERC etapa 4-5 (exclusión)
+
+    // Criterios de exclusión de la Vía Clínica HTA ("NO APLICA A:")
+    var isPregnantOrChildbearing: Bool = false  // Mujer en edad fértil o embarazada
+    var hasHeartFailure: Bool = false           // IC — indicación perentoria (excluye de la vía)
+    var hasRecentMI: Bool = false               // IAM — indicación perentoria (excluye de la vía)
+    var hasSevereHepaticImpairment: Bool = false // Insuficiencia hepática grave
+    var allergyToProtocolDrugs: Bool = false     // Alergia a losartán/amlodipino/HCT
 
     // MARK: Variables para módulo DM2 (Módulo 4)
     var hba1c: Double? = nil          // %

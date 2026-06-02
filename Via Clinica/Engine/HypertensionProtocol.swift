@@ -1,149 +1,201 @@
 import Foundation
 
-// MARK: - Módulo HTA — Algoritmo HEARTS-Chile
-// FUENTE: Protocolo HEARTS-Chile "Tratamiento de la Hipertensión para personas de 15 años y más"
-//         ORD. 3983 del 07-oct-2021 (MINSAL/OPS); Vía Clínica HTA MINSAL actualizada.
-// ⚠️  Dosis y combinaciones deben verificarse celda por celda desde el documento fuente
-//     antes de usarse clínicamente.
+// MARK: - Módulo HTA — Vía Clínica de Hipertensión Arterial (MINSAL / HEARTS Chile)
+//
+// FUENTE: Infografía oficial "Vía Clínica de Hipertensión Arterial — Para personal de salud",
+//         Ministerio de Salud de Chile / HEARTS. RCV según Orientación Técnica PSCV 2017.
+//
+// Todo el contenido de este archivo está transcrito celda por celda desde ese documento.
+// No se incorpora ningún fármaco, dosis, meta ni criterio que no figure en la vía clínica chilena.
 
 final class HypertensionProtocol {
 
     static let shared = HypertensionProtocol()
     private init() {}
 
+    // MARK: - Algoritmo escalonado fijo
+    // FUENTE: Sección C, "Protocolo de tratamiento". Cada paso se reevalúa al mes.
+    // *Losartán cada 24 h respaldado en doi:10.1371/journal.pone.0243371 (mejora adherencia).
+
+    private let treatmentSteps: [HTATreatmentStep] = [
+        HTATreatmentStep(
+            number: 1,
+            regimen: "Losartán 50 mg/día + Amlodipino 5 mg/día",
+            detail: "Iniciar al confirmar el diagnóstico. Reevaluar en 1 mes."
+        ),
+        HTATreatmentStep(
+            number: 2,
+            regimen: "Losartán 100 mg/día + Amlodipino 10 mg/día",
+            detail: "Si está fuera de meta tras repetir la medición. Reevaluar en 1 mes."
+        ),
+        HTATreatmentStep(
+            number: 3,
+            regimen: "Losartán 100 mg/día + Amlodipino 10 mg/día + Hidroclorotiazida 25 mg/día",
+            detail: "Si está fuera de meta tras repetir la medición. Reevaluar en 1 mes."
+        ),
+        HTATreatmentStep(
+            number: 4,
+            regimen: "Losartán 100 mg/día + Amlodipino 10 mg/día + Hidroclorotiazida 50 mg/día",
+            detail: "Si está fuera de meta tras repetir la medición. Reevaluar en 1 mes."
+        )
+    ]
+
+    private let lifestyleMeasures: [String] = [
+        "Evitar el consumo de alcohol.",
+        "Mantener índice de masa corporal entre 18,5 y 24,9.",
+        "Evitar alimentos altos en sodio.",
+        "Realizar al menos 150 minutos de actividad física a la semana.",
+        "Mantener una alimentación saludable.",
+        "Dejar de fumar y evitar la exposición pasiva al humo del tabaco."
+    ]
+
+    private let vaccinations: [String] = [
+        "Influenza: toda persona con HTA.",
+        "COVID-19: toda persona con HTA.",
+        "Neumococo: toda persona ≥ 65 años."
+    ]
+
     // MARK: - Evaluación principal
 
     func evaluate(patient: Patient, riskResult: RiskResult) -> HTAConduct? {
-        guard let sbp = optionalSBP(patient), sbp >= 130 else { return nil }
+        // Determinar grupo y umbral de inicio
+        let group = patientGroup(patient: patient, riskResult: riskResult)
+        let thresholdSBP = group.thresholdSBP
 
-        let step = determineStep(patient: patient, sbp: sbp)
-        let drugs = recommendedDrugs(step: step, patient: patient)
-        let target = bpTarget(patient: patient, riskResult: riskResult)
-        let (referral, referralReason) = referralNeeded(patient: patient, sbp: sbp)
+        // ¿El paciente requiere evaluación por la vía? (cumple criterio de HTA/inicio)
+        let dbp = patient.dbp ?? 0
+        let meetsCriteria = patient.sbp >= thresholdSBP || dbp >= 90
+        guard meetsCriteria else { return nil }
 
-        var notes: [String] = []
-        if patient.hasDiabetes || patient.hasProteinuria || patient.hasAdvancedCKD {
-            notes.append("Preferir IECA o ARA-II como primera línea (nefroprotección en DM2/ERC/proteinuria).")
-        }
-        if patient.hasHeartFailure {
-            notes.append("IC con FEr: IECA o ARA-II + betabloqueador + espironolactona — según tolerancia.")
-        }
-        if let egfr = patient.eGFR {
-            if egfr < 30 {
-                notes.append("eGFR <30: evitar IECA/ARA-II en combinación con AINE. Vigilar K⁺ y creatinina al iniciar/titular.")
-            }
-            if egfr < 45 {
-                notes.append("eGFR <45 (ERC ≥3b): ajustar dosis de fármacos renalmente eliminados. Ver Vía Clínica ERC MINSAL.")
-            }
+        // Criterios "NO APLICA A:" de la vía clínica
+        let exclusions = exclusionReasons(patient: patient)
+        let applies = exclusions.isEmpty
+
+        var notes: [String] = [
+            "Iniciar tratamiento farmacológico inmediatamente al confirmar el diagnóstico de HTA.",
+            "Losartán en una toma cada 24 h (respaldado por evidencia; mejora la adherencia).",
+            "Evalúe la adherencia al tratamiento en cada visita.",
+            "Se recomienda agrupar la medicación en una sola toma."
+        ]
+        if !applies {
+            notes.insert("⚠️ Este paciente cae en uno o más criterios de exclusión de la vía clínica. La vía estandarizada NO aplica; maneje según su condición específica o derive.", at: 0)
         }
 
         return HTAConduct(
-            bpTarget: target,
-            currentStep: step,
-            recommendedDrugs: drugs,
-            referralIndicated: referral,
-            referralReason: referralReason,
+            applies: applies,
+            exclusionReasons: exclusions,
+            treatmentThreshold: group.thresholdText,
+            patientGroup: group.name,
+            bpTarget: group.bpTarget,
+            aspirinIndicated: group.aspirin,
+            statinRecommendation: group.statin,
+            steps: treatmentSteps,
+            referralNote: "Si el paciente continúa fuera de meta tras el paso 4: consulta con el próximo nivel de atención.",
+            followUp: followUpText(riskResult: riskResult),
+            lifestyle: lifestyleMeasures,
+            vaccinations: vaccinations,
             notes: notes
         )
     }
 
-    // MARK: - Determinación de paso terapéutico
+    // MARK: - Grupos de paciente (columnas de la tabla de la vía clínica)
+    // FUENTE: Sección C, tabla "Riesgo cardiovascular":
+    //   - Solo HTA:            meta <140/90.
+    //   - HTA + DM o HTA + ERC: meta <130/80; estatina moderada (Atorvastatina 20 mg/día).
+    //   - HTA + ECV conocida:   meta <130/80; AAS 100 mg/día; estatina alta (Atorvastatina 40-80 mg/día).
+    //
+    // Umbral de inicio (Sección C): PAS ≥140 / PAD ≥90; o PAS ≥130 en personas con DM
+    // y/o albuminuria ≥30 mg/g y/o RCV alto (puntaje ≥10%) y/o ECV establecida.
 
-    private func determineStep(patient: Patient, sbp: Int) -> Int {
-        // Paso 1: HTA estadio 1 sin tratamiento previo OR en meta con monoterapia
-        // Paso 2: No en meta con monoterapia
-        // Paso 3: No en meta con doble terapia
-        // Paso 4: HTA resistente — referir
-        // [SIMPLIFICACIÓN: paso basado en PAS. El clínico ajusta según respuesta.]
-        switch sbp {
-        case 130..<140: return 1
-        case 140..<160: return patient.currentMedications.isEmpty ? 1 : 2
-        case 160..<180: return patient.currentMedications.count < 2 ? 2 : 3
-        default:        return patient.currentMedications.count < 3 ? 3 : 4
-        }
+    private struct Group {
+        let name: String
+        let bpTarget: String
+        let aspirin: Bool
+        let statin: String?
+        let thresholdSBP: Int
+        let thresholdText: String
     }
 
-    // MARK: - Fármacos recomendados por paso
-    // FUENTE: Protocolo HEARTS-Chile; Vía Clínica HTA MINSAL.
-    // [CONFIRMAR dosis exactas en documento fuente — ver PLAN §2]
+    private func patientGroup(patient: Patient, riskResult: RiskResult) -> Group {
+        // Umbral de inicio reducido a PAS ≥130 si DM, albuminuria, RCV alto o ECV establecida
+        let lowerThreshold = patient.hasDiabetes
+            || patient.hasAlbuminuria
+            || riskResult.category >= .alto
+            || patient.hasEstablishedCVD
+        let thresholdSBP = lowerThreshold ? 130 : 140
+        let thresholdText = lowerThreshold
+            ? "PAS ≥130 mmHg (DM, albuminuria ≥30 mg/g, RCV alto ≥10% o ECV establecida) / PAD ≥90 mmHg"
+            : "PAS ≥140 mmHg / PAD ≥90 mmHg"
 
-    private func recommendedDrugs(step: Int, patient: Patient) -> [DrugRecommendation] {
-        let preferACEorARB = patient.hasDiabetes || patient.hasProteinuria || patient.hasAdvancedCKD
-        let preferBetaBlocker = patient.hasHeartFailure
-
-        switch step {
-        case 1:
-            if preferACEorARB {
-                return [
-                    DrugRecommendation(drugName: "Enalapril", doseRange: "5–10 mg", frequency: "1 vez al día", notes: "Primera línea en DM2/ERC/proteinuria. Vigilar K⁺ y creatinina.", isPreferred: true),
-                    DrugRecommendation(drugName: "Losartán", doseRange: "25–50 mg", frequency: "1 vez al día", notes: "Alternativa a IECA si tos o intolerancia.", isPreferred: false)
-                ]
-            } else if preferBetaBlocker {
-                return [
-                    DrugRecommendation(drugName: "Carvedilol", doseRange: "3,125–6,25 mg", frequency: "2 veces al día", notes: "IC con FEr; titular según tolerancia.", isPreferred: true),
-                    DrugRecommendation(drugName: "Bisoprolol", doseRange: "2,5–5 mg", frequency: "1 vez al día", notes: "Alternativa en IC con FEr.", isPreferred: false)
-                ]
-            } else {
-                return [
-                    DrugRecommendation(drugName: "Amlodipino", doseRange: "5 mg", frequency: "1 vez al día", notes: "Primera línea HEARTS-Chile en HTA sin comorbilidad específica.", isPreferred: true),
-                    DrugRecommendation(drugName: "Clortalidona", doseRange: "12,5 mg", frequency: "1 vez al día", notes: "Diurético tiazídico de preferencia sobre hidroclorotiazida.", isPreferred: false),
-                    DrugRecommendation(drugName: "Indapamida", doseRange: "1,25 mg", frequency: "1 vez al día", notes: "Alternativa tiazídica; menor impacto metabólico.", isPreferred: false)
-                ]
-            }
-
-        case 2:
-            return [
-                DrugRecommendation(drugName: "IECA/ARA-II + Amlodipino", doseRange: "Dosis bajas de cada uno", frequency: "1 vez al día", notes: "Combinación preferida paso 2. Idealmente en comprimido único.", isPreferred: true),
-                DrugRecommendation(drugName: "IECA/ARA-II + Clortalidona", doseRange: "Dosis bajas de cada uno", frequency: "1 vez al día", notes: "Alternativa si CCB no tolerado.", isPreferred: false),
-                DrugRecommendation(drugName: "Amlodipino + Clortalidona", doseRange: "Dosis bajas de cada uno", frequency: "1 vez al día", notes: "Si IECA/ARA-II contraindicado.", isPreferred: false)
-            ]
-
-        case 3:
-            return [
-                DrugRecommendation(drugName: "IECA/ARA-II + Amlodipino + Clortalidona", doseRange: "Titulación individualizada", frequency: "1 vez al día", notes: "Triple terapia estándar. Confirmar adherencia antes de escalar.", isPreferred: true)
-            ]
-
-        default: // Paso 4 — HTA resistente
-            return [
-                DrugRecommendation(drugName: "Espironolactona", doseRange: "12,5–25 mg", frequency: "1 vez al día", notes: "Cuarto fármaco en HTA resistente. Derivar a especialista.", isPreferred: true),
-                DrugRecommendation(drugName: "Doxazosina", doseRange: "2–4 mg", frequency: "1 vez al día", notes: "Alternativa alfabloqueador.", isPreferred: false)
-            ]
+        // ECV conocida tiene prioridad sobre DM/ERC
+        if patient.hasEstablishedCVD {
+            return Group(
+                name: "HTA + ECV conocida",
+                bpTarget: "PA < 130/80 mmHg",
+                aspirin: true,
+                statin: "Estatina dosis alta: Atorvastatina 40 a 80 mg/día",
+                thresholdSBP: thresholdSBP,
+                thresholdText: thresholdText
+            )
         }
+        if patient.hasDiabetes || patient.hasEstablishedCKD {
+            return Group(
+                name: "HTA + DM o ERC",
+                bpTarget: "PA < 130/80 mmHg",
+                aspirin: false,
+                statin: "Estatina dosis moderada: Atorvastatina 20 mg/día",
+                thresholdSBP: thresholdSBP,
+                thresholdText: thresholdText
+            )
+        }
+        return Group(
+            name: "Solo HTA",
+            bpTarget: "PA < 140/90 mmHg",
+            aspirin: false,
+            statin: nil,
+            thresholdSBP: thresholdSBP,
+            thresholdText: thresholdText
+        )
     }
 
-    // MARK: - Meta de PA
-    // FUENTE: HEARTS-Chile / Vía Clínica HTA MINSAL; [CONFIRMAR metas específicas en fuente]
+    // MARK: - Criterios de exclusión ("NO APLICA A:")
+    // FUENTE: recuadro inferior derecho de la infografía.
 
-    private func bpTarget(patient: Patient, riskResult: RiskResult) -> String {
-        if patient.hasDiabetes || riskResult.category >= .alto {
-            return "<130/80 mmHg"
+    private func exclusionReasons(patient: Patient) -> [String] {
+        var reasons: [String] = []
+        if patient.isPregnantOrChildbearing {
+            reasons.append("Mujer en edad fértil o embarazada.")
         }
         if patient.age >= 80 {
-            return "<140/80 mmHg (meta laxa en ≥80 años; individualizar)"
+            reasons.append("Persona de 80 años o más.")
         }
-        return "<130/80 mmHg"
-    }
-
-    // MARK: - Criterios de derivación
-    // FUENTE: Vía Clínica HTA MINSAL actualizada; Vía Clínica ERC MINSAL.
-
-    private func referralNeeded(patient: Patient, sbp: Int) -> (Bool, String?) {
-        if sbp >= 180 {
-            return (true, "HTA severa (PAS ≥180 mmHg): descartar urgencia/emergencia hipertensiva. Derivar si no responde.")
+        if patient.hasRecentMI {
+            reasons.append("Indicación perentoria: infarto agudo al miocardio (IAM).")
         }
-        if patient.hasAdvancedCKD {
-            return (true, "ERC avanzada (eGFR <45 o A3): derivar a nefrología. Ver Vía Clínica ERC MINSAL.")
+        if patient.hasHeartFailure {
+            reasons.append("Indicación perentoria: insuficiencia cardíaca (IC).")
         }
         if let egfr = patient.eGFR, egfr < 30 {
-            return (true, "eGFR <30 mL/min/1.73m²: derivar a nefrología — Vía Clínica ERC MINSAL.")
+            reasons.append("ERC etapa 4 o 5 (eGFR < 30 mL/min/1,73 m²).")
         }
-        if patient.currentMedications.count >= 3 && sbp >= 140 {
-            return (true, "HTA resistente (≥3 fármacos en dosis óptimas y no en meta): derivar a especialista.")
+        if patient.hasSevereHepaticImpairment {
+            reasons.append("Insuficiencia hepática grave.")
         }
-        return (false, nil)
+        if patient.allergyToProtocolDrugs {
+            reasons.append("Alergia conocida a alguno de los componentes (losartán, amlodipino o hidroclorotiazida).")
+        }
+        return reasons
     }
 
-    private func optionalSBP(_ patient: Patient) -> Int? {
-        patient.sbp > 0 ? patient.sbp : nil
+    // MARK: - Seguimiento
+    // FUENTE: tabla "Personas con HTA compensadas":
+    //   - RCV bajo y moderado: seguimiento mínimo cada 6 meses; suministro de medicación para 3 meses.
+    //   - RCV alto:            seguimiento mínimo cada 3 meses; suministro de medicación para 3 meses.
+
+    private func followUpText(riskResult: RiskResult) -> String {
+        if riskResult.category >= .alto {
+            return "RCV alto: seguimiento mínimo cada 3 meses. Suministro de medicación para 3 meses."
+        }
+        return "RCV bajo o moderado: seguimiento mínimo cada 6 meses. Suministro de medicación para 3 meses."
     }
 }

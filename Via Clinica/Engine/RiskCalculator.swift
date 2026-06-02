@@ -20,7 +20,7 @@ final class RiskCalculator {
         guard let ageBand = AgeBand.from(age: patient.age) else {
             return RiskResult(
                 riskPercent: nil,
-                category: .muyAlto,
+                category: .alto,
                 overrideApplied: false,
                 overrideReason: nil,
                 warnings: ["La tabla OMS 2019 cubre pacientes entre 40 y 74 años. Fuera de rango — use juicio clínico."]
@@ -41,7 +41,7 @@ final class RiskCalculator {
         ) else {
             return RiskResult(
                 riskPercent: nil,
-                category: .muyAlto,
+                category: .alto,
                 overrideApplied: false,
                 overrideReason: nil,
                 warnings: [
@@ -86,7 +86,7 @@ final class RiskCalculator {
         // Override adicional por eGFR si fue ingresado explícitamente
         if let egfr = patient.eGFR, egfr < 45 {
             return RiskResult.fromOverride(
-                reason: "eGFR \(Int(egfr)) mL/min/1.73m²: ERC estadio ≥3b — riesgo CV muy alto por vía clínica ERC MINSAL"
+                reason: "eGFR \(Int(egfr)) mL/min/1.73m²: ERC estadio ≥3b — riesgo CV alto"
             )
         }
         return nil

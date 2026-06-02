@@ -36,8 +36,6 @@ final class DyslipidemiaModule {
             return ("<100 mg/dL [CONFIRMAR]", .moderate, "Atorvastatina 10-20 mg [CONFIRMAR]")
         case .alto:
             return ("<70 mg/dL [CONFIRMAR]", .high, "Atorvastatina 40-80 mg [CONFIRMAR]")
-        case .muyAlto:
-            return ("<55 mg/dL [CONFIRMAR — ESC/EAS 2025]", .high, "Atorvastatina 40-80 mg o Rosuvastatina 20-40 mg [CONFIRMAR]")
         }
     }
 }

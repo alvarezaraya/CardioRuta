@@ -20,15 +20,36 @@ struct ClinicalConduct {
 }
 
 // MARK: - Conducta HTA
-// FUENTE: Protocolo HEARTS-Chile, ORD. 3983/2021; Vía Clínica HTA MINSAL actualizada.
+// FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile.
+//         (Infografía "Para personal de salud"; RCV según OT PSCV 2017.)
 
 struct HTAConduct {
-    let bpTarget: String              // Ej. "<130/80 mmHg"
-    let currentStep: Int              // Paso 1-4 del algoritmo escalonado
-    let recommendedDrugs: [DrugRecommendation]
-    let referralIndicated: Bool
-    let referralReason: String?
+    /// false si el paciente cae en algún criterio "NO APLICA" de la vía clínica.
+    let applies: Bool
+    let exclusionReasons: [String]
+
+    let treatmentThreshold: String    // Umbral de inicio de tratamiento farmacológico
+    let patientGroup: String          // "Solo HTA" / "HTA + DM o ERC" / "HTA + ECV conocida"
+    let bpTarget: String              // Meta de PA del grupo
+
+    let aspirinIndicated: Bool        // AAS 100 mg/día (solo en ECV conocida)
+    let statinRecommendation: String? // Intensidad + fármaco de la tabla
+
+    let steps: [HTATreatmentStep]     // Algoritmo escalonado fijo (4 pasos)
+    let referralNote: String          // Conducta tras paso 4 fuera de meta
+
+    let followUp: String              // Frecuencia de seguimiento según RCV
+    let lifestyle: [String]           // MEV
+    let vaccinations: [String]
     let notes: [String]
+}
+
+/// Un escalón del algoritmo farmacológico de la vía clínica HTA.
+struct HTATreatmentStep: Identifiable {
+    let id = UUID()
+    let number: Int
+    let regimen: String               // Ej. "Losartán 50 mg/día + Amlodipino 5 mg/día"
+    let detail: String                // Ej. "Reevaluar en 1 mes; si fuera de meta, escalar"
 }
 
 struct DrugRecommendation: Identifiable {

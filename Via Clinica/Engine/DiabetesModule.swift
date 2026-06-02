@@ -188,8 +188,8 @@ final class DiabetesModule {
             notes.append("eGFR <30 (ERC estadio 4): evitar AINE, contrastes yodados, ajustar dosis de múltiples fármacos.")
             notes.append("Vigilar y manejar complicaciones: anemia, hiperfosfatemia, acidosis metabólica — Vía Clínica ERC MINSAL.")
         }
-        if patient.hasProteinuria {
-            notes.append("Proteinuria: optimizar IECA/ARA-II para nefroprotección. SGLT2i con beneficio adicional.")
+        if patient.hasAlbuminuria {
+            notes.append("Albuminuria: optimizar IECA/ARA-II para nefroprotección. SGLT2i con beneficio adicional.")
         }
         return notes
     }

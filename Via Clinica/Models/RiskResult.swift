@@ -34,7 +34,7 @@ struct RiskResult {
     static func fromOverride(reason: String, warnings: [String] = []) -> RiskResult {
         RiskResult(
             riskPercent: nil,
-            category: .muyAlto,
+            category: .alto,
             overrideApplied: true,
             overrideReason: reason,
             warnings: warnings

@@ -23,12 +23,12 @@ struct AboutView: View {
                     )
                     SourceRow(
                         title: "Tratamiento HTA",
-                        detail: "Protocolo HEARTS-Chile \"Tratamiento de la Hipertensión para personas de 15 años y más\". ORD. 3983 del 07-oct-2021 (MINSAL/OPS). Vía Clínica HTA MINSAL actualizada.",
-                        status: "Estructura implementada — dosis a verificar en documento fuente"
+                        detail: "Vía Clínica de Hipertensión Arterial — Para personal de salud (MINSAL / HEARTS Chile). Algoritmo escalonado Losartán + Amlodipino + Hidroclorotiazida, metas por grupo y criterios de exclusión transcritos del documento oficial.",
+                        status: "Implementado fielmente desde el documento chileno"
                     )
                     SourceRow(
                         title: "Categorías de riesgo",
-                        detail: "Orientación Técnica PSCV MINSAL; 4 niveles: Bajo / Moderado / Alto / Muy Alto.",
+                        detail: "Orientación Técnica PSCV 2017 (MINSAL); 3 niveles: Bajo / Moderado / Alto (RCV alto = puntaje ≥10%).",
                         status: "⚠️ Cortes porcentuales a confirmar en OT PSCV actualizada"
                     )
                     SourceRow(
@@ -49,7 +49,7 @@ struct AboutView: View {
                 Section {
                     Text("Las tablas OMS 2019 estiman riesgo CV GLOBAL (IAM + AVC + muerte CV), no riesgo coronario aislado. No son intercambiables con las tablas históricas Framingham-Icaza 2009 usadas en el PSCV tradicional.")
                         .font(.footnote)
-                    Text("Ciertas condiciones determinan Riesgo Muy Alto independientemente de la tabla (ECV establecida, DM2 con daño de órgano blanco, ERC avanzada). El motor aplica estos overrides antes de consultar la tabla.")
+                    Text("Ciertas condiciones determinan Riesgo Alto independientemente de la tabla (ECV establecida, DM2 con daño de órgano blanco, ERC avanzada). El motor aplica estos overrides antes de consultar la tabla.")
                         .font(.footnote)
                 } header: {
                     Text("Notas metodológicas")
@@ -59,7 +59,7 @@ struct AboutView: View {
                 Section {
                     LabeledContent("Versión de la app", value: "0.1.0-alpha")
                     LabeledContent("Tablas OMS 2019", value: "PENDIENTE — requiere extracción")
-                    LabeledContent("Protocolo HTA", value: "HEARTS-Chile ORD.3983/2021")
+                    LabeledContent("Protocolo HTA", value: "Vía Clínica HTA MINSAL/HEARTS")
                     LabeledContent("Vía Clínica DM2", value: "MINSAL (actualizada con SGLT2i)")
                     LabeledContent("Vía Clínica ERC", value: "MINSAL")
                 } header: {
