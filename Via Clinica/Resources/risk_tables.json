@@ -1,0 +1,31 @@
+{
+  "_comment": [
+    "Tablas OMS 2019 — Riesgo CV global a 10 años. Región AMR-B (Sur, incluye Chile).",
+    "FUENTE: WHO CVD risk charts, Lancet Glob Health 2019.",
+    "",
+    "⚠️  TODOS LOS VALORES 'risk' SON PLACEHOLDER (0).",
+    "    Deben extraerse celda por celda desde la publicación oficial antes de usar clínicamente.",
+    "    Referencia: Tabla S2 del artículo suplementario (o las imágenes de las tablas de color).",
+    "",
+    "Claves:",
+    "  sex:      'M' = Masculino, 'F' = Femenino",
+    "  diabetes: true/false",
+    "  smoker:   true/false",
+    "  ageBand:  0=40-44, 1=45-49, 2=50-54, 3=55-59, 4=60-64, 5=65-69, 6=70-74",
+    "  sbpBand:  0=<120, 1=120-139, 2=140-159, 3=160-179, 4=≥180  [CONFIRMAR cortes en fuente]",
+    "  cholBand: 0=<155, 1=155-193, 2=194-232, 3=233-271, 4=≥272 mg/dL  [CONFIRMAR en fuente]",
+    "  risk:     % a 10 años (entero)"
+  ],
+  "withCholesterol": [
+    { "_placeholder": "Ejemplo de estructura — reemplazar con datos reales de la tabla OMS 2019",
+      "sex": "M", "diabetes": false, "smoker": false, "ageBand": 0, "sbpBand": 0, "cholBand": 0, "risk": 0 },
+    { "sex": "M", "diabetes": false, "smoker": false, "ageBand": 0, "sbpBand": 1, "cholBand": 0, "risk": 0 },
+    { "sex": "M", "diabetes": false, "smoker": false, "ageBand": 0, "sbpBand": 2, "cholBand": 0, "risk": 0 }
+  ],
+  "withoutCholesterol": [
+    { "_placeholder": "Ejemplo de estructura — reemplazar con datos reales de la tabla OMS 2019 (sin colesterol)",
+      "sex": "M", "diabetes": false, "smoker": false, "ageBand": 0, "sbpBand": 0, "risk": 0 },
+    { "sex": "M", "diabetes": false, "smoker": false, "ageBand": 0, "sbpBand": 1, "risk": 0 },
+    { "sex": "M", "diabetes": false, "smoker": false, "ageBand": 0, "sbpBand": 2, "risk": 0 }
+  ]
+}

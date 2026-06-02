@@ -1,0 +1,93 @@
+{
+  "_comment": "Protocolo HEARTS-Chile — estructura de referencia para ProtocolDetailView.",
+  "_fuente": "ORD. 3983 del 07-oct-2021 (MINSAL/OPS); Vía Clínica HTA MINSAL actualizada.",
+  "_advertencia": "Dosis y combinaciones deben verificarse en el documento fuente antes de uso clínico.",
+  "version": "HEARTS-Chile / ORD.3983-2021",
+  "steps": [
+    {
+      "step": 1,
+      "title": "Monoterapia en dosis bajas",
+      "description": "Iniciar con un solo fármaco. Elección según perfil clínico del paciente.",
+      "firstLine": [
+        {
+          "drug": "Amlodipino",
+          "dose": "5 mg/día [CONFIRMAR]",
+          "indication": "Primera línea general. HTA sin comorbilidad específica, HTA sistólica aislada, adulto mayor."
+        },
+        {
+          "drug": "Clortalidona",
+          "dose": "12,5 mg/día [CONFIRMAR]",
+          "indication": "Diurético tiazídico preferido (sobre hidroclorotiazida). HTA sin comorbilidad específica."
+        },
+        {
+          "drug": "Indapamida",
+          "dose": "1,25 mg/día [CONFIRMAR]",
+          "indication": "Alternativa tiazídica. Menor impacto metabólico."
+        }
+      ],
+      "preferredInSpecialPopulations": [
+        {
+          "population": "DM2 / ERC / Proteinuria",
+          "preferred": "IECA (Enalapril 5-10 mg) o ARA-II (Losartán 25-50 mg)",
+          "reason": "Nefroprotección — Vía Clínica ERC MINSAL"
+        },
+        {
+          "population": "IC con FEr",
+          "preferred": "IECA + Betabloqueador (Carvedilol o Bisoprolol)",
+          "reason": "Reducción de mortalidad en IC"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "title": "Doble terapia en dosis bajas",
+      "description": "Si no se alcanza la meta con monoterapia optimizada. Preferir combinación en comprimido único.",
+      "combinations": [
+        {
+          "drugs": "IECA/ARA-II + Amlodipino",
+          "preferred": true,
+          "note": "Combinación de elección en HEARTS-Chile [CONFIRMAR en fuente]"
+        },
+        {
+          "drugs": "IECA/ARA-II + Clortalidona/Indapamida",
+          "preferred": false,
+          "note": "Alternativa si CCB no tolerado"
+        },
+        {
+          "drugs": "Amlodipino + Clortalidona/Indapamida",
+          "preferred": false,
+          "note": "Si IECA/ARA-II contraindicado"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "title": "Triple terapia",
+      "description": "Si no se alcanza meta con doble terapia. Verificar adherencia antes de escalar.",
+      "combination": "IECA/ARA-II + Amlodipino + Clortalidona/Indapamida",
+      "note": "Titulación individualizada. [CONFIRMAR dosis en documento fuente]"
+    },
+    {
+      "step": 4,
+      "title": "HTA resistente — derivar",
+      "description": "Presión no controlada con ≥3 fármacos en dosis óptimas (incluido diurético). Descartar pseudo-resistencia (adherencia, efecto bata blanca, causas secundarias).",
+      "options": [
+        { "drug": "Espironolactona", "dose": "12,5-25 mg/día [CONFIRMAR]", "note": "Cuarto fármaco de elección" },
+        { "drug": "Doxazosina", "dose": "2-4 mg/día [CONFIRMAR]", "note": "Alternativa alfabloqueador" }
+      ],
+      "referral": "Derivar a médico internista o cardiólogo"
+    }
+  ],
+  "referralCriteria": [
+    "PAS ≥180 mmHg persistente o emergencia hipertensiva",
+    "HTA resistente (≥3 fármacos, dosis óptimas, no en meta)",
+    "Sospecha de HTA secundaria (HTA en jóvenes, resistente, hipopotasemia)",
+    "ERC estadio ≥3b (eGFR <45) — derivar a nefrología — Vía Clínica ERC MINSAL",
+    "Embarazo con HTA"
+  ],
+  "bpTargets": {
+    "general": "<130/80 mmHg [CONFIRMAR en Vía Clínica HTA MINSAL]",
+    "elderly80plus": "<140/80 mmHg (individualizar)",
+    "withDM2orCKD": "<130/80 mmHg"
+  }
+}
