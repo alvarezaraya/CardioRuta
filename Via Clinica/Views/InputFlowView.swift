@@ -168,7 +168,7 @@ struct InputFlowView: View {
             Divider()
             Text("Estratificación de RCV")
                 .font(.headline)
-            Text("Sin condiciones de riesgo alto automático. Estratifique con la calculadora HEARTS / OT PSCV 2017 e ingrese el nivel.")
+            Text("Sin condiciones de riesgo alto automático. Estratifique el RCV con la calculadora HEARTS (disponible en la pantalla de inicio) o la OT PSCV 2017 e ingrese el nivel.")
                 .font(.caption).foregroundStyle(.secondary)
             Picker("RCV", selection: Binding(
                 get: { patient.manualRiskCategory },

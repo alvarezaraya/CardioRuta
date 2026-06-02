@@ -188,14 +188,22 @@ final class HypertensionProtocol {
     }
 
     // MARK: - Seguimiento
-    // FUENTE: tabla "Personas con HTA compensadas":
-    //   - RCV bajo y moderado: seguimiento mínimo cada 6 meses; suministro de medicación para 3 meses.
-    //   - RCV alto:            seguimiento mínimo cada 3 meses; suministro de medicación para 3 meses.
+    // FUENTE: OT PSCV 2017, "Fase de seguimiento paciente compensado" (p.18):
+    //   - RCV alto:     control cada 3 meses.
+    //   - RCV moderado: control cada 6 meses.
+    //   - RCV bajo:     control cada 6-12 meses.
+    // Suministro de medicación para 3 meses (tabla "Personas con HTA compensadas").
 
     private func followUpText(riskResult: RiskResult) -> String {
-        if riskResult.isHigh {
+        switch riskResult.category {
+        case .alto:
             return "RCV alto: seguimiento mínimo cada 3 meses. Suministro de medicación para 3 meses."
+        case .moderado:
+            return "RCV moderado: seguimiento mínimo cada 6 meses. Suministro de medicación para 3 meses."
+        case .bajo:
+            return "RCV bajo: seguimiento cada 6-12 meses. Suministro de medicación para 3 meses."
+        case .none:
+            return "RCV no estratificado: defina el seguimiento según el nivel de riesgo. Suministro de medicación para 3 meses."
         }
-        return "RCV bajo o moderado: seguimiento mínimo cada 6 meses. Suministro de medicación para 3 meses."
     }
 }

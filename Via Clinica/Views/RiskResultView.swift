@@ -85,7 +85,7 @@ struct RiskResultView: View {
             }
 
             if riskResult.needsExternalStratification {
-                Text("Sin condiciones de riesgo alto automático. Estratifique el RCV con la calculadora HEARTS / OT PSCV 2017.")
+                Text("Sin condiciones de riesgo alto automático. Estratifique el RCV con la calculadora HEARTS (disponible en la pantalla de inicio) o la OT PSCV 2017.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
