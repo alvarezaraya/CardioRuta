@@ -42,7 +42,7 @@ final class RiskCalculator {
         if patient.hasEstablishedCVD {
             reasons.append("ECV establecida (IAM, AVC isquémico, angina, revascularización coronaria/periférica o EAP).")
         }
-        if patient.hasRecentMI {
+        if patient.hasAcuteMI {
             reasons.append("Infarto agudo al miocardio (IAM).")
         }
         if patient.hasHeartFailure {
@@ -60,6 +60,14 @@ final class RiskCalculator {
             || (patient.racMgG.map { $0 > 300 } ?? false)
         if ercAvanzada {
             reasons.append("Enfermedad renal crónica avanzada (VFGe <45 mL/min/1,73m² o RAC >300 mg/g).")
+        }
+
+        // FUENTE: OT PSCV 2017, Anexo 9 — criterios independientes de alto riesgo CV
+        if patient.isRefractoryHTN {
+            reasons.append("HTA refractaria (PA ≥140/90 con ≥3 fármacos antihipertensivos incluido diurético, en dosis máximas toleradas).")
+        }
+        if let ldl = patient.ldlMgDL, ldl > 190 {
+            reasons.append("Dislipidemia severa (LDL \(Int(ldl)) mg/dL — umbral >190 mg/dL).")
         }
 
         return reasons

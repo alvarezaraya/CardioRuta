@@ -30,9 +30,9 @@ final class RiskCalculatorTests: XCTestCase {
         XCTAssertEqual(r.category, .alto)
     }
 
-    func testAutoHigh_RecentMI() {
+    func testAutoHigh_AcuteMI() {
         var p = Patient()
-        p.hasRecentMI = true
+        p.hasAcuteMI = true
         XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 

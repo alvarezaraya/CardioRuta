@@ -169,7 +169,7 @@ final class HypertensionProtocol {
         if patient.age >= 80 {
             reasons.append("Persona de 80 años o más.")
         }
-        if patient.hasRecentMI {
+        if patient.hasAcuteMI {
             reasons.append("Indicación perentoria: infarto agudo al miocardio (IAM).")
         }
         if patient.hasHeartFailure {
