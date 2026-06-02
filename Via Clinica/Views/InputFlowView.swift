@@ -54,7 +54,12 @@ struct InputFlowView: View {
                         Button("Atrás") { step -= 1 }.buttonStyle(.bordered)
                     }
                     Spacer()
-                    if step < totalSteps - 1 {
+                    if autoHighActive {
+                        // RCV alto: acceso directo al resultado (se omiten los demás indicadores).
+                        Button("Ver resultado") { showResult = true }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.red)
+                    } else if step < totalSteps - 1 {
                         Button("Siguiente") { step += 1 }.buttonStyle(.borderedProminent)
                     } else {
                         Button("Ver resultado") { showResult = true }.buttonStyle(.borderedProminent)
@@ -93,26 +98,6 @@ struct InputFlowView: View {
             Toggle("Insuficiencia cardíaca", isOn: $patient.hasHeartFailure)
             Toggle("DM2 con daño de órgano blanco", isOn: $patient.hasDM2WithOrganDamage)
             Toggle("ERC avanzada (VFGe <45 o RAC >300 mg/g)", isOn: $patient.hasAdvancedCKD)
-        }
-
-        if autoHighActive {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Riesgo Alto", systemImage: "bolt.fill")
-                    .font(.headline).foregroundStyle(.red)
-                Text("Puede ver el resultado ahora; los demás indicadores se omiten. También puede continuar para obtener las recomendaciones de tratamiento.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button {
-                    showResult = true
-                } label: {
-                    Label("Ver resultado ahora", systemImage: "arrow.right.circle.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-            }
-            .padding()
-            .background(Color.red.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
 
