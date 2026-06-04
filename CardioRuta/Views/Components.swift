@@ -40,7 +40,7 @@ struct BulletRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             Circle().fill(color).frame(width: 5, height: 5).padding(.top, 6)
-            Text(text).font(.footnote).foregroundStyle(color == .primary ? Color.primary : color)
+            Text(text).font(.footnote).foregroundStyle(color)
         }
     }
 }
@@ -83,15 +83,19 @@ struct CollapsibleList: View {
     }
 }
 
-/// Banner de criterios de exclusión ("NO APLICA").
+/// Banner de criterios de exclusión ("NO APLICA"), con pie de aviso opcional.
 struct ExclusionBanner: View {
     let title: String
     let reasons: [String]
+    var footer: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: "xmark.octagon.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
             ForEach(reasons, id: \.self) { BulletRow(text: $0, color: .red) }
+            if let footer {
+                Text(footer).font(.caption).foregroundStyle(.red)
+            }
         }
         .padding(8)
         .background(Color.red.opacity(0.1))
@@ -110,6 +114,18 @@ struct ReferralBanner: View {
         .padding(8)
         .background(Color.red.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Bloque de notas al pie de una tarjeta de conducta (viñetas naranjas).
+/// No renderiza nada si la lista viene vacía.
+struct NotesBlock: View {
+    let notes: [String]
+    var body: some View {
+        if !notes.isEmpty {
+            Divider()
+            ForEach(notes, id: \.self) { BulletRow(text: $0, color: .orange) }
+        }
     }
 }
 
