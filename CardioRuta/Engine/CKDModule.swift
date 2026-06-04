@@ -9,6 +9,26 @@ import Foundation
 // Contenido transcrito desde el documento: estratificación VFGe×RAC (mapa KDIGO),
 // metas, tratamiento base (Losartán 50 + Atorvastatina 40), seguimiento y derivación.
 
+// ERC derivada de los valores precisos (sin flags aparte). Vive en la capa Engine para
+// mantener `Patient` como dato puro (sin lógica clínica).
+extension Patient {
+    /// ERC confirmada: VFGe <60 mL/min/1,73m² y/o RAC ≥30 mg/g (≥3 meses).
+    /// FUENTE: Vía Clínica ERC.
+    var hasConfirmedCKD: Bool {
+        (eGFR.map { $0 < 60 } ?? false) || (racMgG.map { $0 >= 30 } ?? false)
+    }
+
+    /// Umbral de VFGe para ERC avanzada (etapa 3+) según edad: <45 en ≥65 años, <60 en <65.
+    /// FUENTE: mapa de progresión KDIGO (la celda G3a se divide por edad ≥65/<65).
+    var advancedCKDThresholdEGFR: Double { age >= 65 ? 45 : 60 }
+
+    /// Criterio de alto riesgo CV por ERC (OT PSCV 2017, Anexo 9): VFGe < umbral por edad
+    /// (etapa 3b: <45), o albuminuria RAC ≥30 mg/g.
+    var hasAdvancedCKDByValues: Bool {
+        (eGFR.map { $0 < advancedCKDThresholdEGFR } ?? false) || (racMgG.map { $0 >= 30 } ?? false)
+    }
+}
+
 final class CKDModule {
 
     static let shared = CKDModule()
@@ -73,17 +93,15 @@ final class CKDModule {
     // MARK: - Evaluación principal
 
     func evaluate(patient: Patient) -> CKDConduct? {
-        // El módulo aplica cuando hay datos renales o ERC declarada.
-        let hasRenalData = patient.eGFR != nil || patient.racMgG != nil || patient.hasEstablishedCKD
+        // El módulo aplica cuando hay datos renales ingresados.
+        let hasRenalData = patient.eGFR != nil || patient.racMgG != nil
         guard hasRenalData else { return nil }
 
         let vfg = vfgStage(eGFR: patient.eGFR)
         let rac = racStage(racMgG: patient.racMgG)
 
         // Definición de ERC: VFGe <60 o RAC ≥30 (persistente ≥3 meses).
-        let isCKD = (patient.eGFR.map { $0 < 60 } ?? false)
-            || (patient.racMgG.map { $0 >= 30 } ?? false)
-            || patient.hasEstablishedCKD
+        let isCKD = patient.hasConfirmedCKD
 
         let risk = progressionRisk(vfg: vfg, rac: rac, age: patient.age)
 
@@ -92,7 +110,7 @@ final class CKDModule {
         if patient.hasEstablishedCVD || patient.hasAcuteMI {
             comorbidity.append("ECV establecida: Ácido acetilsalicílico 100 mg/día y Atorvastatina 80 mg/día.")
         }
-        if patient.sbp >= 130 || (patient.dbp ?? 0) >= 80 || patient.hasEstablishedCKD {
+        if patient.sbp >= 130 || (patient.dbp ?? 0) >= 80 || isCKD {
             comorbidity.append("HTA: tratamiento antihipertensivo según Vía Clínica HTA.")
         }
         if patient.hasDiabetes {
@@ -159,7 +177,8 @@ final class CKDModule {
         case (.g1, .a2), (.g2, .a2):           return .moderado
         case (.g1, .a3), (.g2, .a3):           return .alto
 
-        case (.g3a, .a1):                      return age >= 65 ? .bajo : .moderado
+        // G3a-A1 se divide por edad: ≥65 → bajo (verde), <65 → alto (naranja). FUENTE: infografía ERC.
+        case (.g3a, .a1):                      return age >= 65 ? .bajo : .alto
         case (.g3a, .a2):                      return .alto
         case (.g3a, .a3):                      return .muyAlto
 

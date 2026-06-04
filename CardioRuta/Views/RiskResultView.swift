@@ -1,38 +1,34 @@
 import SwiftUI
 
-struct RiskResultView: View {
+// MARK: - Sección de resultado de RCV (incrustable)
+// Renderiza el semáforo de riesgo, advertencias, los módulos clínicos (ConductView) y el
+// disclaimer. NO trae ScrollView ni barra de navegación propia: está pensada para incrustarse
+// al final de una vista vertical (p. ej. la "Evaluación PSCV" de InputFlowView), de modo que
+// el resultado se reporta automáticamente sin cambiar de pantalla — misma filosofía de la
+// calculadora HEARTS.
+
+struct RiskResultSection: View {
     let patient: Patient
-    @Environment(\.dismiss) private var dismiss
 
     private var riskResult: RiskResult {
         RiskCalculator.shared.calculate(patient: patient)
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // MARK: Semáforo principal
-                semaphoreCard
+        VStack(spacing: 20) {
+            // MARK: Semáforo principal
+            semaphoreCard
 
-                // MARK: Advertencias
-                if !riskResult.warnings.isEmpty {
-                    warningsSection
-                }
-
-                // MARK: Módulos clínicos
-                ConductView(patient: patient, riskResult: riskResult)
-
-                // MARK: Disclaimer
-                disclaimerFooter
+            // MARK: Advertencias
+            if !riskResult.warnings.isEmpty {
+                warningsSection
             }
-            .padding()
-        }
-        .navigationTitle("Resultado")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Nueva evaluación") { dismiss() }
-            }
+
+            // MARK: Módulos clínicos
+            ConductView(patient: patient, riskResult: riskResult)
+
+            // MARK: Disclaimer
+            disclaimerFooter
         }
     }
 
@@ -54,6 +50,12 @@ struct RiskResultView: View {
                 Text(category.displayName)
                     .font(.title2.bold())
                     .foregroundStyle(category.color)
+                if let percent = riskResult.riskPercent {
+                    Text("Riesgo coronario estimado: \(percent)% a 10 años (Framingham, Anexo 9)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
                 Text("Color: \(category.colorName)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -85,12 +87,13 @@ struct RiskResultView: View {
             }
 
             if riskResult.needsExternalStratification {
-                Text("Sin condiciones de riesgo alto automático. Estratifique el RCV con la calculadora HEARTS (disponible en la pantalla de inicio) o la OT PSCV 2017.")
+                Text("No se pudo estimar el RCV por las tablas de Framingham: complete el colesterol total o, si la edad está fuera de 35–74 años, use el criterio clínico. Revise las advertencias.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
         }
+        .frame(maxWidth: .infinity)
         .padding()
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -111,6 +114,7 @@ struct RiskResultView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Color.yellow.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -128,7 +132,5 @@ struct RiskResultView: View {
 }
 
 #Preview {
-    NavigationStack {
-        RiskResultView(patient: Patient())
-    }
+    ScrollView { RiskResultSection(patient: Patient()).padding() }
 }

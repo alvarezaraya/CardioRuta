@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct Via_ClinicaApp: App {
+struct CardioRutaApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView()

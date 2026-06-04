@@ -25,13 +25,34 @@ final class RiskCalculator {
             return .autoHigh(reasons: reasons)
         }
 
-        // 2. Sin condición automática → estratificar con calculadora HEARTS / OT PSCV 2017.
-        if let manual = patient.manualRiskCategory {
-            return .manual(manual)
+        // 2. Sin condición automática → estimar por las tablas de Framingham-Chile con los
+        //    datos ingresados en el formulario (OT PSCV 2017, Anexo 9).
+        guard let chol = patient.totalCholesterol else {
+            return .undetermined(warnings: [
+                "Ingrese el colesterol total para estimar el RCV por las tablas de Framingham (OT PSCV 2017, Anexo 9)."
+            ])
         }
-        return .undetermined(warnings: [
-            "Sin condiciones de riesgo alto automático. Estratifique el RCV con la calculadora HEARTS / OT PSCV 2017 e ingrese el nivel (bajo / moderado / alto)."
-        ])
+        guard let estimate = PSCVCalculator.shared.calculate(
+            sex: patient.sex == .male ? .male : .female,
+            age: patient.age,
+            smoker: patient.isSmoker,
+            sbp: patient.sbp,
+            dbp: patient.dbp ?? 80,
+            cholesterolMgdl: chol,
+            hdlMgdl: patient.hdlCholesterol,
+            prematureFamilyCVD: patient.prematureFamilyCVD,
+            metabolicSyndrome: patient.metabolicSyndrome
+        ) else {
+            return .undetermined(warnings: [
+                "Las tablas de Framingham (Anexo 9) están validadas de 35 a 74 años. Fuera de ese rango, estratifique con criterio clínico."
+            ])
+        }
+
+        var warnings: [String] = []
+        if estimate.bumpedByModifier {
+            warnings.append("Categoría ajustada de \(estimate.baseCategory.shortName) a \(estimate.category.shortName) por un modificador (ECV prematura familiar o síndrome metabólico).")
+        }
+        return .estimated(category: estimate.category, riskPercent: estimate.riskPercent, warnings: warnings)
     }
 
     // MARK: - Condiciones de riesgo alto automático (pesquisa prioritaria)
@@ -45,29 +66,26 @@ final class RiskCalculator {
         if patient.hasAcuteMI {
             reasons.append("Infarto agudo al miocardio (IAM).")
         }
-        if patient.hasHeartFailure {
-            reasons.append("Insuficiencia cardíaca.")
-        }
+        // Nota: la insuficiencia cardíaca NO es un criterio independiente de alto riesgo en la
+        // OT PSCV 2017 (Anexo 9). Se trata como exclusión de la Vía Clínica HTA (ver
+        // HypertensionProtocol.exclusionReasons), no como determinante de RCV alto.
         if patient.hasDiabetes {
-            reasons.append("Diabetes Mellitus 2 (Vía Clínica DM2: riesgo CV alto o muy alto).")
-        }
-        if patient.hasDM2WithOrganDamage {
-            reasons.append("DM2 con daño de órgano blanco (nefropatía, retinopatía, neuropatía autonómica o enfermedad vascular).")
+            reasons.append("Diabetes Mellitus tipo II (Vía Clínica DM2: riesgo CV alto o muy alto).")
         }
 
-        let ercAvanzada = patient.hasAdvancedCKD
-            || (patient.eGFR.map { $0 < 45 } ?? false)
-            || (patient.racMgG.map { $0 > 300 } ?? false)
+        // ERC avanzada (etapa 3+): por el flag del cribado o por los valores precisos VFGe/RAC.
+        // El umbral de VFGe depende de la edad (mapa KDIGO): <45 en ≥65 años, <60 en <65.
+        let ercAvanzada = patient.hasAdvancedCKD || patient.hasAdvancedCKDByValues
         if ercAvanzada {
-            reasons.append("Enfermedad renal crónica avanzada (VFGe <45 mL/min/1,73m² o RAC >300 mg/g).")
+            reasons.append("Enfermedad renal crónica (VFGe <\(Int(patient.advancedCKDThresholdEGFR)) mL/min/1,73m² o albuminuria RAC ≥30 mg/g).")
         }
 
         // FUENTE: OT PSCV 2017, Anexo 9 — criterios independientes de alto riesgo CV
         if patient.isRefractoryHTN {
             reasons.append("HTA refractaria (PA ≥140/90 con ≥3 fármacos antihipertensivos incluido diurético, en dosis máximas toleradas).")
         }
-        if let ldl = patient.ldlMgDL, ldl > 190 {
-            reasons.append("Dislipidemia severa (LDL \(Int(ldl)) mg/dL — umbral >190 mg/dL).")
+        if patient.hasSevereDyslipidemia {
+            reasons.append("Dislipidemia severa (Col-LDL >190 mg/dL).")
         }
 
         return reasons

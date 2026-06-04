@@ -36,21 +36,17 @@ final class RiskCalculatorTests: XCTestCase {
         XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 
-    func testAutoHigh_HeartFailure() {
+    func testHeartFailure_isNotAutoHigh() {
+        // IC NO es criterio de alto riesgo en la OT (Anexo 9); es exclusión de la Vía HTA.
         var p = Patient()
         p.hasHeartFailure = true
-        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
+        XCTAssertFalse(calculator.calculate(patient: p).isAutoHigh)
     }
 
-    func testAutoHigh_DM2OrganDamage() {
+    func testAutoHigh_albuminuriaA2() {
+        // RAC ≥30 (albuminuria) → alto automático (OT Anexo 9).
         var p = Patient()
-        p.hasDM2WithOrganDamage = true
-        XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
-    }
-
-    func testAutoHigh_AdvancedCKD_flag() {
-        var p = Patient()
-        p.hasAdvancedCKD = true
+        p.racMgG = 50
         XCTAssertTrue(calculator.calculate(patient: p).isAutoHigh)
     }
 
@@ -75,30 +71,57 @@ final class RiskCalculatorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(r.autoHighReasons.count, 2)
     }
 
-    // MARK: - Sin condición automática
+    // MARK: - Sin condición automática → estimación por Framingham (Anexo 9)
 
-    func testNoAutoHigh_NeedsStratification() {
-        let p = Patient() // sin condiciones
+    func testNoAutoHigh_missingCholesterol_needsData() {
+        let p = Patient() // sin condiciones y sin colesterol total
         let r = calculator.calculate(patient: p)
         XCTAssertFalse(r.isAutoHigh)
         XCTAssertNil(r.category)
         XCTAssertTrue(r.needsExternalStratification)
     }
 
-    func testNoAutoHigh_ManualCategoryRespected() {
+    func testNoAutoHigh_estimatesLowRisk() {
+        // Mujer, 40, no fumadora, 110/70, col 150 → 1% → Bajo (no auto-alto).
         var p = Patient()
-        p.manualRiskCategory = .moderado
+        p.sex = .female; p.age = 40; p.isSmoker = false
+        p.sbp = 110; p.dbp = 70; p.totalCholesterol = 150
         let r = calculator.calculate(patient: p)
         XCTAssertFalse(r.isAutoHigh)
-        XCTAssertEqual(r.category, .moderado)
+        XCTAssertEqual(r.category, .bajo)
+        XCTAssertEqual(r.riskPercent, 1)
         XCTAssertFalse(r.needsExternalStratification)
-        XCTAssertFalse(r.isHigh)
     }
 
-    func testManualAlto_isHigh() {
+    func testNoAutoHigh_estimatesHighRisk() {
+        // Hombre, 70, fumador, 170/105, col 300 → 17% → Alto (por tabla, no auto-alto).
         var p = Patient()
-        p.manualRiskCategory = .alto
-        XCTAssertTrue(calculator.calculate(patient: p).isHigh)
+        p.sex = .male; p.age = 70; p.isSmoker = true
+        p.sbp = 170; p.dbp = 105; p.totalCholesterol = 300
+        let r = calculator.calculate(patient: p)
+        XCTAssertFalse(r.isAutoHigh)
+        XCTAssertEqual(r.category, .alto)
+        XCTAssertTrue(r.isHigh)
+    }
+
+    func testNoAutoHigh_ageOutOfRange_needsClinicalJudgment() {
+        // 30 años: fuera del rango validado de las tablas (35-74).
+        var p = Patient()
+        p.age = 30; p.totalCholesterol = 200
+        let r = calculator.calculate(patient: p)
+        XCTAssertNil(r.category)
+        XCTAssertTrue(r.needsExternalStratification)
+    }
+
+    func testModifier_bumpsCategory() {
+        // Caso base Bajo + síndrome metabólico → sube a Moderado, con advertencia.
+        var p = Patient()
+        p.sex = .female; p.age = 40; p.isSmoker = false
+        p.sbp = 110; p.dbp = 70; p.totalCholesterol = 150
+        p.metabolicSyndrome = true
+        let r = calculator.calculate(patient: p)
+        XCTAssertEqual(r.category, .moderado)
+        XCTAssertFalse(r.warnings.isEmpty)
     }
 
     // MARK: - Categorías
