@@ -71,7 +71,7 @@ struct HEARTSCalculatorView: View {
             return "PA < 150/90 mmHg, manteniendo > 120/60 (≥80 años, OT PSCV)"
         }
         // Vía Clínica HTA: HTA con DM, ERC o ECV → < 130/80; solo HTA → < 140/90.
-        if cvdHistory || ckd || diabetes {
+        if screeningActive {
             return "PA < 130/80 mmHg (HTA con DM, ERC o ECV)"
         }
         return "PA < 140/90 mmHg (HTA sin comorbilidad)"

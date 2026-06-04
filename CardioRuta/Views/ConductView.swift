@@ -91,19 +91,11 @@ private struct HTAConductCard: View {
 
                 // Exclusiones — "NO APLICA A:"
                 if !conduct.applies {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("Vía clínica NO aplica a este paciente", systemImage: "xmark.octagon.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.red)
-                        ForEach(conduct.exclusionReasons, id: \.self) { reason in
-                            BulletRow(text: reason, color: .red)
-                        }
-                        Text("Maneje según la condición específica del paciente o derive al nivel correspondiente.")
-                            .font(.caption).foregroundStyle(.red)
-                    }
-                    .padding(8)
-                    .background(Color.red.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    ExclusionBanner(
+                        title: "Vía clínica NO aplica a este paciente",
+                        reasons: conduct.exclusionReasons,
+                        footer: "Maneje según la condición específica del paciente o derive al nivel correspondiente."
+                    )
                     Divider()
                 }
 
@@ -142,12 +134,7 @@ private struct HTAConductCard: View {
                 }
                 .font(.subheadline)
 
-                if !conduct.notes.isEmpty {
-                    Divider()
-                    ForEach(conduct.notes, id: \.self) { note in
-                        BulletRow(text: note, color: .orange)
-                    }
-                }
+                NotesBlock(notes: conduct.notes)
 
                 SourceFooter(text: "FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile (RCV según OT PSCV 2017)")
             }
@@ -195,12 +182,7 @@ private struct DiabetesConductCard: View {
                 CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
                 CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
 
-                if !conduct.notes.isEmpty {
-                    Divider()
-                    ForEach(conduct.notes, id: \.self) { note in
-                        BulletRow(text: note, color: .orange)
-                    }
-                }
+                NotesBlock(notes: conduct.notes)
 
                 SourceFooter(text: "FUENTE: Vía Clínica de Diabetes Mellitus tipo 2 para la APS — MINSAL / HEARTS-D")
             }
@@ -257,12 +239,7 @@ private struct CKDConductCard: View {
                 CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
                 CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
 
-                if !conduct.notes.isEmpty {
-                    Divider()
-                    ForEach(conduct.notes, id: \.self) { note in
-                        BulletRow(text: note, color: .orange)
-                    }
-                }
+                NotesBlock(notes: conduct.notes)
 
                 SourceFooter(text: "FUENTE: Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES")
             }
