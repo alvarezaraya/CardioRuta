@@ -272,7 +272,7 @@ private struct CKDConductCard: View {
 
 #Preview {
     ScrollView {
-        ConductView(patient: Patient(), riskResult: .autoHigh(reasons: ["Diabetes Mellitus 2"]))
+        ConductView(patient: Patient(), riskResult: .autoHigh(reasons: ["Diabetes Mellitus tipo II"]))
             .padding()
     }
 }

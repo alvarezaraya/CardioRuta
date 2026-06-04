@@ -103,8 +103,7 @@ final class DiabetesModule {
 
     private func hasCardioRenalComorbidity(_ patient: Patient) -> Bool {
         if patient.hasAcuteMI || patient.hasHeartFailure { return true }
-        if patient.hasEstablishedCKD { return true }
-        if let egfr = patient.eGFR, egfr < 60 { return true }
+        if patient.hasConfirmedCKD { return true }   // VFGe<60 o RAC≥30
         return false
     }
 

@@ -25,7 +25,7 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.3), value: isHEARTS)
             .overlay(alignment: .topLeading) { infoButton }
             .navigationBarHidden(true)
-            .fullScreenCover(isPresented: $showingCalculator) {
+            .sheet(isPresented: $showingCalculator) {
                 InputFlowView()
             }
             .sheet(isPresented: $showingHEARTS) {
@@ -42,10 +42,12 @@ struct HomeView: View {
     private var infoButton: some View {
         Button { showingAbout = true } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: 24, weight: .regular))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(foreground)
-                .padding(12)
+                .frame(width: 44, height: 44)
         }
+        .liquidGlassCircle()
+        .padding(12)
         .accessibilityLabel("Acerca de y fuentes")
     }
 
@@ -56,9 +58,12 @@ struct HomeView: View {
             Spacer()
 
             // Identidad
-            Image(systemName: "heart.text.clipboard")
-                .font(.system(size: 52))
-                .foregroundStyle(isHEARTS ? .white : .red)
+            Image("AppLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 110, height: 110)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .shadow(color: .black.opacity(0.20), radius: 10, y: 4)
             Text("CardioRuta")
                 .font(.largeTitle.bold())
                 .foregroundStyle(foreground)
@@ -114,8 +119,8 @@ struct HomeView: View {
             }
 
             Text(isHEARTS
-                 ? "Calculadora de riesgo CV a 10 años · OPS"
-                 : "Vías clínicas MINSAL · HTA, DM2 y ERC")
+                 ? "Estima el riesgo cardiovascular a 10 años con el puntaje HEARTS de la OPS"
+                 : "Estratifica el riesgo y entrega la conducta según las vías MINSAL de HTA, DM2 y ERC")
                 .font(.footnote)
                 .foregroundStyle(secondaryForeground)
                 .multilineTextAlignment(.center)
@@ -128,8 +133,7 @@ struct HomeView: View {
         Button {
             if isHEARTS { showingHEARTS = true } else { showingCalculator = true }
         } label: {
-            Label(isHEARTS ? "Calcular RCV HEARTS" : "Evaluar paciente",
-                  systemImage: isHEARTS ? "globe.americas.fill" : "stethoscope")
+            Label("Calcular RCV", systemImage: "stethoscope")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding()
@@ -147,6 +151,24 @@ struct HomeView: View {
             .font(.caption2)
             .foregroundStyle(secondaryForeground)
             .multilineTextAlignment(.center)
+    }
+}
+
+// MARK: - Efecto Liquid Glass
+
+private extension View {
+    /// Envuelve la vista en una cápsula circular con efecto Liquid Glass (iOS 26+),
+    /// con respaldo a un material translúcido en versiones anteriores. El modo
+    /// `.interactive()` reacciona al toque con el brillo característico del vidrio.
+    @ViewBuilder
+    func liquidGlassCircle() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 0.5))
+        }
     }
 }
 

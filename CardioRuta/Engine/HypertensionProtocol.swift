@@ -117,9 +117,11 @@ final class HypertensionProtocol {
     }
 
     private func patientGroup(patient: Patient, riskResult: RiskResult) -> Group {
-        // Umbral de inicio reducido a PAS ≥130 si DM, albuminuria, RCV alto o ECV establecida
+        // Umbral de inicio reducido a PAS ≥130 si DM, albuminuria (RAC ≥30 mg/g), RCV alto o ECV.
+        // La albuminuria se deriva del valor preciso de RAC (sin flag redundante).
+        let albuminuria = patient.racMgG.map { $0 >= 30 } ?? false
         let lowerThreshold = patient.hasDiabetes
-            || patient.hasAlbuminuria
+            || albuminuria
             || riskResult.isHigh
             || patient.hasEstablishedCVD
         let thresholdSBP = lowerThreshold ? 130 : 140
@@ -138,7 +140,7 @@ final class HypertensionProtocol {
                 thresholdText: thresholdText
             )
         }
-        if patient.hasDiabetes || patient.hasEstablishedCKD {
+        if patient.hasDiabetes || patient.hasConfirmedCKD {
             return Group(
                 name: "HTA + DM o ERC",
                 bpTarget: "PA < 130/80 mmHg",
