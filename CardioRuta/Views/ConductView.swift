@@ -93,16 +93,16 @@ struct ConductView: View {
         Button {
             showPathways = true
         } label: {
-            HStack {
-                Label("Manejo según vías clínicas", systemImage: "rectangle.stack.fill")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-            }
-            .foregroundStyle(.white)
-            .padding()
-            .background(Color.accentColor)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            Label("Manejo según vías clínicas", systemImage: "rectangle.stack.fill")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)   // centra el texto en el botón
+                .overlay(alignment: .trailing) {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding()
+                .background(Color.accentColor)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
         }
     }
 }
@@ -141,12 +141,30 @@ private struct ClinicalPathwaysPager: View {
         }
     }
 
+    /// Alto reservado para el índice de páginas (zona inferior donde flotan los puntos).
+    private let indicatorZone: CGFloat = 34
+    /// Alto de la banda de difuminado, situada por sobre el índice de páginas.
+    private let fadeHeight: CGFloat = 36
+
     @ViewBuilder
     private func pathwayPage<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView {
             content()
                 .padding()
-                .padding(.bottom, 32)   // espacio para el indicador de páginas
+                // El contenido termina por sobre el índice; la última línea queda
+                // por encima de la banda difuminada.
+                .padding(.bottom, indicatorZone + fadeHeight)
+        }
+        // El contenido se desvanece ANTES de alcanzar los indicadores: banda de
+        // difuminado por sobre el índice y, debajo, zona transparente que mantiene
+        // limpios los puntos de desplazamiento horizontal.
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle().fill(.black)
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: fadeHeight)
+                Color.clear.frame(height: indicatorZone)
+            }
         }
     }
 }
