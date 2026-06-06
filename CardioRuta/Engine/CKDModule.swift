@@ -12,10 +12,11 @@ import Foundation
 // ERC derivada de los valores precisos (sin flags aparte). Vive en la capa Engine para
 // mantener `Patient` como dato puro (sin lógica clínica).
 extension Patient {
-    /// ERC confirmada: VFGe <60 mL/min/1,73m² y/o RAC ≥30 mg/g (≥3 meses).
+    /// ERC confirmada: VFGe <60 mL/min/1,73m² y/o RAC ≥30 mg/g (≥3 meses), o bien marcada
+    /// directamente en la pesquisa prioritaria ("ERC confirmada" → `hasAdvancedCKD`).
     /// FUENTE: Vía Clínica ERC.
     var hasConfirmedCKD: Bool {
-        (eGFR.map { $0 < 60 } ?? false) || (racMgG.map { $0 >= 30 } ?? false)
+        hasAdvancedCKD || (eGFR.map { $0 < 60 } ?? false) || (racMgG.map { $0 >= 30 } ?? false)
     }
 
     /// Umbral de VFGe para ERC avanzada (etapa 3+) según edad: <45 en ≥65 años, <60 en <65.
@@ -93,8 +94,9 @@ final class CKDModule {
     // MARK: - Evaluación principal
 
     func evaluate(patient: Patient) -> CKDConduct? {
-        // El módulo aplica cuando hay datos renales ingresados.
-        let hasRenalData = patient.eGFR != nil || patient.racMgG != nil
+        // El módulo aplica cuando hay datos renales ingresados o cuando la pesquisa
+        // prioritaria marcó "ERC confirmada" (aunque no se hayan ingresado VFGe/RAC).
+        let hasRenalData = patient.eGFR != nil || patient.racMgG != nil || patient.hasAdvancedCKD
         guard hasRenalData else { return nil }
 
         let vfg = vfgStage(eGFR: patient.eGFR)
@@ -227,8 +229,7 @@ final class CKDModule {
     ]
 
     private let referralImmediate: [String] = [
-        "VFGe <15 mL/min/1,73m² asociado a: edema pulmonar agudo, potasio ≥6 mEq/L,",
-        "nitrógeno ureico ≥100 mg/dL, acidosis metabólica grave o síndrome urémico."
+        "VFGe <15 mL/min/1,73m² asociado a: edema pulmonar agudo, potasio ≥6 mEq/L, nitrógeno ureico ≥100 mg/dL, acidosis metabólica grave o síndrome urémico."
     ]
 
     private let vaccinations: [String] = [

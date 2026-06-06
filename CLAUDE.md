@@ -68,10 +68,12 @@ Separación estricta **datos clínicos → motor → vista**, con tres capas:
 
 - `Engine/` — un singleton por módulo, toda la lógica clínica vive aquí.
   - `RiskCalculator.swift`: **pesquisa prioritaria**. Detecta condiciones que por sí solas
-    determinan Riesgo Alto (DM2, ECV establecida, IAM/IC, DM2 con daño de órgano blanco, ERC
-    avanzada con VFGe<45 o RAC>300). Si hay alguna → devuelve `RiskResult.autoHigh` y se
-    **omiten los demás indicadores**. Si no hay → `RiskResult.undetermined` (estratificar con
-    HEARTS/OT PSCV) o `.manual` si el clínico ya ingresó el nivel.
+    determinan Riesgo Alto (ECV establecida, IAM, DM2, ERC avanzada con VFGe < umbral por edad
+    [<45 ≥65a / <60 <65a] o RAC ≥30, HTA refractaria, dislipidemia severa Col-LDL >190). La IC
+    **no** es criterio independiente de RCV alto (solo excluye la vía HTA). Si hay alguna →
+    devuelve `RiskResult.autoHigh` y se **omiten los demás indicadores**. Si no hay → estima por
+    Framingham (`RiskResult.estimated`) o `RiskResult.undetermined` cuando faltan datos o la edad
+    está fuera de 35-74.
   - `HypertensionProtocol.swift`: algoritmo escalonado fijo (Losartán+Amlodipino+HCT),
     3 grupos (solo HTA / HTA+DM o ERC / HTA+ECV) con sus metas, AAS y estatinas, umbral de
     inicio, exclusiones "NO APLICA", seguimiento por RCV, MEV y vacunación.
@@ -94,10 +96,11 @@ Separación estricta **datos clínicos → motor → vista**, con tres capas:
   - `HomeView`: portada con identidad de marca y un **switch central PSCV ↔ HEARTS** que
     decide el flujo del botón de acción. Botón de información (esquina superior izquierda) con
     efecto **Liquid Glass** (helper `liquidGlassCircle`, iOS 26+ con respaldo a material).
-  - Flujo PSCV: `HomeView` → `InputFlowView` (4 pasos; **el paso 1 es la pesquisa prioritaria**
-    y permite saltar directo al resultado) → `RiskResultView` (semáforo + motivos del riesgo
-    alto) que embebe `ConductView` (una tarjeta por módulo, cada una con su `SourceFooter`
-    citando la vía).
+  - Flujo PSCV: `HomeView` → `InputFlowView` (**un único scroll vertical**: todas las secciones
+    —datos del paciente, cribado/pesquisa prioritaria, estimación de RCV, función renal,
+    tratamiento— apiladas, con el resultado de RCV reportado **automáticamente** al final vía
+    `RiskResultSection`, sin paginar ni cambiar de pantalla) que embebe `ConductView` (una
+    tarjeta por módulo, cada una con su `SourceFooter` citando la vía).
   - Flujo HEARTS: `HomeView` → `HEARTSCalculatorView` (calculadora de RCV a 10 años sobre
     `HEARTSCalculator`).
   - `AboutView`: cabecera de marca con versión leída del bundle, fuentes clínicas como tarjetas

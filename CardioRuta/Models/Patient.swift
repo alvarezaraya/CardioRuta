@@ -35,7 +35,7 @@ struct Patient {
     var hasHeartFailure: Bool = false        // IC — también excluye de la vía HTA
     var isRefractoryHTN: Bool = false        // HTA refractaria: PA ≥140/90 con ≥3 fármacos incl. diurético en dosis máx. // FUENTE: OT PSCV 2017, Anexo 9
     var hasSevereDyslipidemia: Bool = false  // Col-LDL >190 mg/dL → riesgo alto automático // FUENTE: OT PSCV 2017, Anexo 9
-    var hasAdvancedCKD: Bool = false         // ERC etapa 3+ (VFGe <45 o RAC >300 por ≥3 meses) → riesgo alto automático
+    var hasAdvancedCKD: Bool = false         // "ERC confirmada" del cribado: VFGe < umbral por edad (<45 ≥65a / <60 <65a) o RAC ≥30 mg/g por ≥3 meses → riesgo alto automático
     // Nota: la ERC avanzada también se detecta con los valores precisos eGFR / racMgG.
 
     // MARK: Función renal (estadiaje ERC y umbral HTA)
