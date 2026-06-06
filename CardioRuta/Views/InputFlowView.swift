@@ -33,18 +33,15 @@ struct InputFlowView: View {
                     sectionCard { datosPaciente }
                     sectionCard { stepPesquisa }
 
-                    // La vista se contrae cuando hay riesgo alto automático o indicación
-                    // perentoria: el riesgo ya está determinado, así que el resto de entradas
-                    // (solo necesarias para personalizar el tratamiento) se pliega en un
-                    // disclosure colapsado — mismo gesto que la calculadora HEARTS al ocultar
-                    // sus entradas cuando el cribado decide el resultado.
-                    if autoHighActive {
-                        treatmentDataDisclosure
-                    } else {
-                        sectionCard { estimacionRCV }
-                        sectionCard { stepRenal }
-                        sectionCard { stepTratamiento }
-                    }
+                    // Las secciones de datos se muestran SIEMPRE, incluso con riesgo alto
+                    // automático: aunque el riesgo ya esté determinado, la función renal
+                    // (Vía ERC) y los datos de DM2 (IC estadio C, HbA1c ≥10%) condicionan el
+                    // tratamiento, por lo que deben permanecer visibles. Las entradas propias
+                    // de la estimación por Framingham sí se ocultan bajo riesgo alto (ver
+                    // `estimacionRCV`), porque ahí ya no aportan.
+                    sectionCard { estimacionRCV }
+                    sectionCard { stepRenal }
+                    sectionCard { stepTratamiento }
 
                     // Resultado automático al final (sin cambiar de vista).
                     Label("Resultado", systemImage: "arrow.down.circle.fill")
@@ -84,33 +81,6 @@ struct InputFlowView: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-    }
-
-    /// Disclosure plegado con las entradas que solo afinan el tratamiento. Se usa cuando el
-    /// riesgo ya quedó determinado (alto automático / indicación perentoria), para contraer la
-    /// vista sin perder la posibilidad de ingresar datos para las recomendaciones.
-    private var treatmentDataDisclosure: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 24) {
-                estimacionRCV
-                Divider()
-                stepRenal
-                Divider()
-                stepTratamiento
-            }
-            .padding(.top, 12)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Datos para recomendaciones de tratamiento")
-                    .font(.subheadline.weight(.semibold))
-                Text("Opcional — el riesgo ya está determinado. Despliega para personalizar el tratamiento.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .tint(.primary)
         .padding()
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -235,22 +205,45 @@ struct InputFlowView: View {
     private var stepRenal: some View {
         SectionHeader(title: "Función renal", subtitle: "Estadiaje de ERC y umbral de tratamiento — Vía Clínica ERC MINSAL")
 
-        LabeledRow(label: "VFGe (eGFR): \(Int(patient.eGFR ?? 90)) mL/min/1.73m²") {
-            Slider(value: Binding(get: { patient.eGFR ?? 90 },
-                                  set: { patient.eGFR = $0 }), in: 5...120, step: 1)
-        }
-        if let egfr = patient.eGFR, egfr < patient.advancedCKDThresholdEGFR {
-            Text("VFGe <\(Int(patient.advancedCKDThresholdEGFR)) (según edad): ERC avanzada → Riesgo Alto automático.")
-                .font(.caption).foregroundStyle(.red).padding(.leading)
-        }
+        // Toggle maestro: gobierna si se ingresan valores renales. Apagado → se ocultan los
+        // sliders y VFGe/RAC quedan en nil (el módulo ERC no se evalúa). Encendido → valores por
+        // defecto para mostrar los sliders. Aparece siempre, también bajo riesgo alto, porque la
+        // función renal condiciona el manejo según la Vía ERC.
+        cribadoToggle(
+            "Ingresar función renal (VFGe / RAC)",
+            "Active para estadiar la ERC y ajustar el manejo renal.",
+            isOn: Binding(
+                get: { patient.eGFR != nil || patient.racMgG != nil },
+                set: { on in
+                    if on {
+                        if patient.eGFR == nil { patient.eGFR = 90 }
+                        if patient.racMgG == nil { patient.racMgG = 10 }
+                    } else {
+                        patient.eGFR = nil
+                        patient.racMgG = nil
+                    }
+                }
+            )
+        )
 
-        LabeledRow(label: "RAC: \(patient.racMgG ?? 10) mg/g") {
-            Slider(value: Binding(get: { Double(patient.racMgG ?? 10) },
-                                  set: { patient.racMgG = Int($0) }), in: 0...1000, step: 5)
-        }
-        if let rac = patient.racMgG, rac >= 30 {
-            Text("RAC ≥30 mg/g: albuminuria → Riesgo Alto automático (OT Anexo 9). Además reduce el umbral de inicio HTA a PAS ≥130 mmHg.")
-                .font(.caption).foregroundStyle(.red).padding(.leading)
+        if patient.eGFR != nil || patient.racMgG != nil {
+            LabeledRow(label: "VFGe (eGFR): \(Int(patient.eGFR ?? 90)) mL/min/1.73m²") {
+                Slider(value: Binding(get: { patient.eGFR ?? 90 },
+                                      set: { patient.eGFR = $0 }), in: 5...120, step: 1)
+            }
+            if let egfr = patient.eGFR, egfr < patient.advancedCKDThresholdEGFR {
+                Text("VFGe <\(Int(patient.advancedCKDThresholdEGFR)) (según edad): ERC avanzada → Riesgo Alto automático.")
+                    .font(.caption).foregroundStyle(.red).padding(.leading)
+            }
+
+            LabeledRow(label: "RAC: \(patient.racMgG ?? 10) mg/g") {
+                Slider(value: Binding(get: { Double(patient.racMgG ?? 10) },
+                                      set: { patient.racMgG = Int($0) }), in: 0...1000, step: 5)
+            }
+            if let rac = patient.racMgG, rac >= 30 {
+                Text("RAC ≥30 mg/g: albuminuria → Riesgo Alto automático (OT Anexo 9). Además reduce el umbral de inicio HTA a PAS ≥130 mmHg.")
+                    .font(.caption).foregroundStyle(.red).padding(.leading)
+            }
         }
     }
 

@@ -6,7 +6,7 @@ import SwiftUI
 struct ConductCard<Content: View>: View {
     let title: String
     let icon: String
-    let content: () -> Content
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -40,7 +40,7 @@ struct BulletRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             Circle().fill(color).frame(width: 5, height: 5).padding(.top, 6)
-            Text(text).font(.footnote).foregroundStyle(color == .primary ? Color.primary : color)
+            Text(text).font(.footnote).foregroundStyle(color)
         }
     }
 }
@@ -83,18 +83,45 @@ struct CollapsibleList: View {
     }
 }
 
-/// Banner de criterios de exclusión ("NO APLICA").
+/// Banner de criterios de exclusión ("NO APLICA"), con pie de aviso opcional.
 struct ExclusionBanner: View {
     let title: String
     let reasons: [String]
+    var footer: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: "xmark.octagon.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
             ForEach(reasons, id: \.self) { BulletRow(text: $0, color: .red) }
+            if let footer {
+                Text(footer).font(.caption).foregroundStyle(.red)
+            }
         }
         .padding(8)
         .background(Color.red.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Banner prominente para cuando una vía clínica no cumple criterios (no es una exclusión,
+/// sino que el paciente no califica para esa vía). Tono ámbar, con detalle opcional de contexto.
+struct CriteriaNotMetBanner: View {
+    let title: String
+    let message: String
+    var detail: [String] = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+            Text(message).font(.caption).foregroundStyle(.secondary)
+            if !detail.isEmpty {
+                Divider()
+                ForEach(detail, id: \.self) { BulletRow(text: $0, color: .orange) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color.orange.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
@@ -110,6 +137,18 @@ struct ReferralBanner: View {
         .padding(8)
         .background(Color.red.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Bloque de notas al pie de una tarjeta de conducta (viñetas naranjas).
+/// No renderiza nada si la lista viene vacía.
+struct NotesBlock: View {
+    let notes: [String]
+    var body: some View {
+        if !notes.isEmpty {
+            Divider()
+            ForEach(notes, id: \.self) { BulletRow(text: $0, color: .orange) }
+        }
     }
 }
 
