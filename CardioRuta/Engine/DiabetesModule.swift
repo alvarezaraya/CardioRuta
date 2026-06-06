@@ -25,6 +25,7 @@ final class DiabetesModule {
     // Sub-perfil de la columna B (definido por comorbilidad cardio-renal)
     private enum ComorbidityProfile {
         case miOrHF              // Antecedente de IAM o IC estadio C
+        case ercAlbuminuria      // ERC por albuminuria (RAC≥30) con VFGe ≥60 preservado
         case erc45_59            // ERC VFGe 45-59
         case erc30_44            // ERC VFGe 30-44
         case erc20_29            // ERC VFGe 20-29
@@ -34,6 +35,7 @@ final class DiabetesModule {
         var label: String {
             switch self {
             case .miOrHF:         return "Antecedente de IAM o IC (estadio C)"
+            case .ercAlbuminuria: return "ERC por albuminuria (VFGe ≥60 mL/min)"
             case .erc45_59:       return "ERC · VFGe 45-59 mL/min"
             case .erc30_44:       return "ERC · VFGe 30-44 mL/min"
             case .erc20_29:       return "ERC · VFGe 20-29 mL/min"
@@ -58,7 +60,7 @@ final class DiabetesModule {
         let cvProtection = cvProtectionLines(column: column, profile: profile)
 
         var notes: [String] = [
-            "IDPP4 = Vildagliptina 50 mg c/12 h. Con VFGe <50, bajar a 50 mg/día.",
+            vildagliptinaNote(patient: patient),
             "ARA II = Losartán 50-100 mg, según diagnóstico de HTA (Vía Clínica ERC/HTA).",
             "Dosis de Atorvastatina según estratificación de riesgo CV (alto o muy alto).",
             "Reevaluar cada 3 meses entre pasos. Si alcanza compensación metabólica, continúe según columna A (sin comorbilidad) o B (con comorbilidad).",
@@ -112,10 +114,14 @@ final class DiabetesModule {
         if patient.hasAcuteMI || patient.hasHeartFailure { return .miOrHF }
         guard let egfr = patient.eGFR else { return .ercUnspecified }
         switch egfr {
+        // VFGe ≥60 preservado: está en columna B por albuminuria (RAC≥30), no por banda de VFGe.
+        // La vía no tiene una sub-columna propia; el régimen es el mismo de VFGe preservado
+        // (MET + iSGLT2 a dosis plena), pero se etiqueta como "ERC por albuminuria".
+        case 60...:   return .ercAlbuminuria
         case 45..<60: return .erc45_59
         case 30..<45: return .erc30_44
         case 20..<30: return .erc20_29
-        default:      return egfr < 20 ? .ercUnder20 : .erc45_59
+        default:      return .ercUnder20   // VFGe <20
         }
     }
 
@@ -131,20 +137,22 @@ final class DiabetesModule {
     // FUENTE: Sección C de la infografía DM2.
 
     private func treatmentSteps(column: Column, profile: ComorbidityProfile?, patient: Patient) -> [TreatmentStep] {
+        // Dosis de Vildagliptina ya ajustada al VFGe del paciente (ver vildagliptinaDose).
+        let vilda = vildagliptinaDose(patient: patient)
         switch column {
         case .a:
             return [
                 TreatmentStep(number: 1, regimen: "Metformina (MET)", detail: "Junto a Atorvastatina (ver protección CV)."),
-                TreatmentStep(number: 2, regimen: "MET + IDPP4 (Vildagliptina)", detail: "Si no logra meta individualizada de HbA1c."),
+                TreatmentStep(number: 2, regimen: "MET + IDPP4 (\(vilda))", detail: "Si no logra meta individualizada de HbA1c."),
                 TreatmentStep(number: 3, regimen: "Iniciar Insulina Basal", detail: "Dosis máxima 0,5 UI/kg/día. Si no logra meta."),
                 TreatmentStep(number: 4, regimen: "Derivación a Unidad de Diabetes Hospitalaria", detail: "Si no logra meta individualizada de HbA1c.")
             ]
 
         case .b:
-            let step1 = step1RegimenB(profile: profile ?? .ercUnspecified)
+            let step1 = step1RegimenB(profile: profile ?? .ercUnspecified, vilda: vilda)
             return [
                 TreatmentStep(number: 1, regimen: step1, detail: "Junto a protección CV (ver abajo)."),
-                TreatmentStep(number: 2, regimen: "Agregar IDPP4 (Vildagliptina)", detail: "Si no logra meta individualizada de HbA1c. (VFGe <50 → 50 mg/día.)"),
+                TreatmentStep(number: 2, regimen: "Agregar IDPP4 (\(vilda))", detail: "Si no logra meta individualizada de HbA1c."),
                 TreatmentStep(number: 3, regimen: "Iniciar Insulina Basal", detail: "Dosis máxima 0,5 UI/kg/día. Si no logra meta."),
                 TreatmentStep(number: 4, regimen: "Derivación a Unidad de Diabetes Hospitalaria", detail: "Si no logra meta individualizada de HbA1c.")
             ]
@@ -152,22 +160,45 @@ final class DiabetesModule {
         case .c:
             return [
                 TreatmentStep(number: 1, regimen: "Insulina Basal + Metformina (MET)", detail: "Junto a Atorvastatina 40 mg."),
-                TreatmentStep(number: 2, regimen: "Agregar IDPP4 (Vildagliptina)", detail: "Si no logra meta individualizada de HbA1c."),
+                TreatmentStep(number: 2, regimen: "Agregar IDPP4 (\(vilda))", detail: "Si no logra meta individualizada de HbA1c."),
                 TreatmentStep(number: 3, regimen: "Titular Insulina Basal", detail: "Dosis máxima 0,5 UI/kg/día. Si no logra meta."),
                 TreatmentStep(number: 4, regimen: "Derivación a Unidad de Diabetes Hospitalaria", detail: "Si no logra meta individualizada de HbA1c.")
             ]
         }
     }
 
-    private func step1RegimenB(profile: ComorbidityProfile) -> String {
+    private func step1RegimenB(profile: ComorbidityProfile, vilda: String) -> String {
         switch profile {
         case .miOrHF:         return "MET + iSGLT2"
+        case .ercAlbuminuria: return "MET + iSGLT2"   // VFGe ≥60 preservado → dosis plena
         case .erc45_59:       return "MET + iSGLT2"
         case .erc30_44:       return "MET ½ dosis + iSGLT2"
-        case .erc20_29:       return "iSGLT2 + IDPP4 (Vildagliptina)"
-        case .ercUnder20:     return "IDPP4 (Vildagliptina)"
+        case .erc20_29:       return "iSGLT2 + IDPP4 (\(vilda))"
+        case .ercUnder20:     return "IDPP4 (\(vilda))"
         case .ercUnspecified: return "MET + iSGLT2 (ajustar según VFGe — ingrese eGFR)"
         }
+    }
+
+    // MARK: - Ajuste de dosis de Vildagliptina por VFGe
+    // FUENTE: pie de la Sección C de la infografía DM2:
+    //   "IDPP4 = Vildagliptina 50 mg c/12. Con VFGe <50, bajar a 50 mg/día."
+    // La recomendación se ajusta al VFGe del propio paciente (no es solo una nota genérica).
+
+    private func vildagliptinaDose(patient: Patient) -> String {
+        if let egfr = patient.eGFR, egfr < 50 {
+            return "Vildagliptina 50 mg/día"   // dosis reducida por VFGe <50
+        }
+        return "Vildagliptina 50 mg c/12 h"     // dosis plena (VFGe ≥50 o no ingresado)
+    }
+
+    private func vildagliptinaNote(patient: Patient) -> String {
+        if let egfr = patient.eGFR, egfr < 50 {
+            return "IDPP4 = Vildagliptina 50 mg/día — dosis reducida por VFGe \(Int(egfr)) (<50 mL/min)."
+        }
+        if patient.eGFR == nil {
+            return "IDPP4 = Vildagliptina 50 mg c/12 h. Con VFGe <50 mL/min, bajar a 50 mg/día (ingrese VFGe para aplicar el ajuste)."
+        }
+        return "IDPP4 = Vildagliptina 50 mg c/12 h (VFGe ≥50 mL/min)."
     }
 
     // MARK: - Protección cardiovascular concomitante (desde paso 1)

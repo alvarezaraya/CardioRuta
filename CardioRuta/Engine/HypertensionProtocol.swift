@@ -126,7 +126,7 @@ final class HypertensionProtocol {
             || patient.hasEstablishedCVD
         let thresholdSBP = lowerThreshold ? 130 : 140
         let thresholdText = lowerThreshold
-            ? "PAS ≥130 mmHg (DM, albuminuria ≥30 mg/g, RCV alto ≥10% o ECV establecida) / PAD ≥90 mmHg"
+            ? "PAS ≥130 mmHg / PAD ≥90 mmHg"
             : "PAS ≥140 mmHg / PAD ≥90 mmHg"
 
         // ECV conocida tiene prioridad sobre DM/ERC

@@ -1,10 +1,17 @@
 import SwiftUI
 
 // MARK: - Vista de conducta clínica integrada (todos los módulos)
+//
+// La portada muestra la conducta general y, al final, un botón "Manejo según vías clínicas"
+// que abre una vista con deslizamiento horizontal (paginado) por los módulos HTA / DM2 / ERC.
+// Cada tarjeta de módulo, cuando la vía clínica NO aplica o no cumple criterios, oculta todas
+// sus recomendaciones específicas y muestra solo una alerta prominente en la parte superior.
 
 struct ConductView: View {
     let patient: Patient
     let riskResult: RiskResult
+
+    @State private var showPathways = false
 
     private var htaConduct: HTAConduct? {
         HypertensionProtocol.shared.evaluate(patient: patient, riskResult: riskResult)
@@ -16,25 +23,26 @@ struct ConductView: View {
         CKDModule.shared.evaluate(patient: patient)
     }
 
+    private var hasAnyPathway: Bool {
+        htaConduct != nil || diabetesConduct != nil || ckdConduct != nil
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             // Módulo 1 — Conducta general
             generalConductCard
 
-            // Módulo 2 — HTA
-            if let hta = htaConduct {
-                HTAConductCard(conduct: hta)
+            // Acceso a los módulos por vía clínica (deslizamiento horizontal)
+            if hasAnyPathway {
+                pathwaysButton
             }
-
-            // Módulo 3 — DM2
-            if let dm = diabetesConduct {
-                DiabetesConductCard(conduct: dm)
-            }
-
-            // Módulo 4 — ERC
-            if let ckd = ckdConduct {
-                CKDConductCard(conduct: ckd)
-            }
+        }
+        .sheet(isPresented: $showPathways) {
+            ClinicalPathwaysPager(
+                htaConduct: htaConduct,
+                diabetesConduct: diabetesConduct,
+                ckdConduct: ckdConduct
+            )
         }
     }
 
@@ -61,7 +69,7 @@ struct ConductView: View {
             "Reducción del consumo de alcohol."
         ]
         if riskResult.isHigh {
-            recs.append("Farmacoterapia indicada — revisar módulos específicos.")
+            recs.append("Farmacoterapia indicada — revisar el manejo por vía clínica.")
         }
         return recs
     }
@@ -78,6 +86,69 @@ struct ConductView: View {
             return "RCV no estratificado. Use la calculadora HEARTS / OT PSCV 2017 para determinar el nivel y la conducta de seguimiento."
         }
     }
+
+    // MARK: - Botón de acceso a las vías clínicas
+
+    private var pathwaysButton: some View {
+        Button {
+            showPathways = true
+        } label: {
+            HStack {
+                Label("Manejo según vías clínicas", systemImage: "rectangle.stack.fill")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+            }
+            .foregroundStyle(.white)
+            .padding()
+            .background(Color.accentColor)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+    }
+}
+
+// MARK: - Vista paginada de los módulos por vía clínica (deslizamiento horizontal)
+
+private struct ClinicalPathwaysPager: View {
+    let htaConduct: HTAConduct?
+    let diabetesConduct: DiabetesConduct?
+    let ckdConduct: CKDConduct?
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            TabView {
+                if let hta = htaConduct {
+                    pathwayPage { HTAConductCard(conduct: hta) }
+                }
+                if let dm = diabetesConduct {
+                    pathwayPage { DiabetesConductCard(conduct: dm) }
+                }
+                if let ckd = ckdConduct {
+                    pathwayPage { CKDConductCard(conduct: ckd) }
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .always))
+            .indexViewStyle(.page(backgroundDisplayMode: .always))
+            .navigationTitle("Manejo según vías clínicas")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pathwayPage<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView {
+            content()
+                .padding()
+                .padding(.bottom, 32)   // espacio para el indicador de páginas
+        }
+    }
 }
 
 // MARK: - Tarjeta HTA
@@ -87,57 +158,59 @@ private struct HTAConductCard: View {
 
     var body: some View {
         ConductCard(title: "Módulo HTA — Vía Clínica MINSAL", icon: "waveform.path.ecg") {
-            VStack(alignment: .leading, spacing: 10) {
-
-                // Exclusiones — "NO APLICA A:"
-                if !conduct.applies {
-                    ExclusionBanner(
-                        title: "Vía clínica NO aplica a este paciente",
-                        reasons: conduct.exclusionReasons,
-                        footer: "Maneje según la condición específica del paciente o derive al nivel correspondiente."
-                    )
-                    Divider()
-                }
-
-                InfoRow(label: "Grupo", value: conduct.patientGroup)
-                InfoRow(label: "Umbral de inicio", value: conduct.treatmentThreshold)
-                InfoRow(label: "Meta de PA", value: conduct.bpTarget)
-                if conduct.aspirinIndicated {
-                    InfoRow(label: "Antiagregación", value: "Ácido acetilsalicílico 100 mg/día")
-                }
-                if let statin = conduct.statinRecommendation {
-                    InfoRow(label: "Estatina", value: statin)
-                }
-
-                Divider()
-                Text("Algoritmo escalonado (reevaluar cada 1 mes)")
-                    .font(.subheadline.weight(.semibold))
-                ForEach(conduct.steps) { step in
-                    StepRow(number: step.number, regimen: step.regimen, detail: step.detail, dimmed: !conduct.applies)
-                }
-                ReferralBanner(reason: conduct.referralNote)
-
-                Divider()
-                InfoRow(label: "Seguimiento", value: conduct.followUp)
-
-                DisclosureGroup("Medidas de estilo de vida y vacunación") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(conduct.lifestyle, id: \.self) { item in
-                            BulletRow(text: item)
-                        }
-                        Divider()
-                        ForEach(conduct.vaccinations, id: \.self) { item in
-                            BulletRow(text: item, color: .blue)
-                        }
-                    }
-                    .padding(.top, 4)
-                }
-                .font(.subheadline)
-
-                NotesBlock(notes: conduct.notes)
-
-                SourceFooter(text: "FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile (RCV según OT PSCV 2017)")
+            if !conduct.applies {
+                // Vía no aplica → solo la alerta prominente, sin recomendaciones específicas.
+                ExclusionBanner(
+                    title: "Vía clínica NO aplica a este paciente",
+                    reasons: conduct.exclusionReasons,
+                    footer: "Maneje según la condición específica del paciente o derive al nivel correspondiente."
+                )
+            } else {
+                applicableBody
             }
+        }
+    }
+
+    private var applicableBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InfoRow(label: "Grupo", value: conduct.patientGroup)
+            InfoRow(label: "Umbral de inicio", value: conduct.treatmentThreshold)
+            InfoRow(label: "Meta de PA", value: conduct.bpTarget)
+            if conduct.aspirinIndicated {
+                InfoRow(label: "Antiagregación", value: "Ácido acetilsalicílico 100 mg/día")
+            }
+            if let statin = conduct.statinRecommendation {
+                InfoRow(label: "Estatina", value: statin)
+            }
+
+            Divider()
+            Text("Algoritmo escalonado (reevaluar cada 1 mes)")
+                .font(.subheadline.weight(.semibold))
+            ForEach(conduct.steps) { step in
+                StepRow(number: step.number, regimen: step.regimen, detail: step.detail)
+            }
+            ReferralBanner(reason: conduct.referralNote)
+
+            Divider()
+            InfoRow(label: "Seguimiento", value: conduct.followUp)
+
+            DisclosureGroup("Medidas de estilo de vida y vacunación") {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(conduct.lifestyle, id: \.self) { item in
+                        BulletRow(text: item)
+                    }
+                    Divider()
+                    ForEach(conduct.vaccinations, id: \.self) { item in
+                        BulletRow(text: item, color: .blue)
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .font(.subheadline)
+
+            NotesBlock(notes: conduct.notes)
+
+            SourceFooter(text: "FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile (RCV según OT PSCV 2017)")
         }
     }
 }
@@ -149,43 +222,49 @@ private struct DiabetesConductCard: View {
 
     var body: some View {
         ConductCard(title: "Módulo DM2 — Vía Clínica MINSAL", icon: "cross.case") {
-            VStack(alignment: .leading, spacing: 10) {
-
-                if !conduct.applies {
-                    ExclusionBanner(title: "Protocolo DM2 NO aplica a este paciente",
-                                    reasons: conduct.exclusionReasons)
-                    Divider()
-                }
-
-                Text(conduct.column).font(.footnote.weight(.medium))
-                if let profile = conduct.comorbidityProfile {
-                    InfoRow(label: "Comorbilidad", value: profile)
-                }
-                Text(conduct.hba1cTargetNote).font(.caption).foregroundStyle(.secondary)
-
-                Divider()
-                Text("Protección cardiovascular (desde paso 1)")
-                    .font(.subheadline.weight(.semibold))
-                ForEach(conduct.cvProtection, id: \.self) { line in
-                    BulletRow(text: line, color: .blue)
-                }
-
-                Divider()
-                Text("Algoritmo escalonado (reevaluar cada 3 meses)")
-                    .font(.subheadline.weight(.semibold))
-                ForEach(conduct.steps) { step in
-                    StepRow(number: step.number, regimen: step.regimen, detail: step.detail, dimmed: !conduct.applies)
-                }
-
-                CollapsibleList(title: "Seguimiento", items: conduct.monitoring, color: .primary)
-                CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
-                CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
-                CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
-
-                NotesBlock(notes: conduct.notes)
-
-                SourceFooter(text: "FUENTE: Vía Clínica de Diabetes Mellitus tipo 2 para la APS — MINSAL / HEARTS-D")
+            if !conduct.applies {
+                // Protocolo no aplica → solo la alerta prominente, sin recomendaciones específicas.
+                ExclusionBanner(
+                    title: "Protocolo DM2 NO aplica a este paciente",
+                    reasons: conduct.exclusionReasons,
+                    footer: "Maneje según la condición específica del paciente o derive al nivel correspondiente."
+                )
+            } else {
+                applicableBody
             }
+        }
+    }
+
+    private var applicableBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(conduct.column).font(.footnote.weight(.medium))
+            if let profile = conduct.comorbidityProfile {
+                InfoRow(label: "Comorbilidad", value: profile)
+            }
+            Text(conduct.hba1cTargetNote).font(.caption).foregroundStyle(.secondary)
+
+            Divider()
+            Text("Protección cardiovascular (desde paso 1)")
+                .font(.subheadline.weight(.semibold))
+            ForEach(conduct.cvProtection, id: \.self) { line in
+                BulletRow(text: line, color: .blue)
+            }
+
+            Divider()
+            Text("Algoritmo escalonado (reevaluar cada 3 meses)")
+                .font(.subheadline.weight(.semibold))
+            ForEach(conduct.steps) { step in
+                StepRow(number: step.number, regimen: step.regimen, detail: step.detail)
+            }
+
+            CollapsibleList(title: "Seguimiento", items: conduct.monitoring, color: .primary)
+            CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
+            CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
+            CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
+
+            NotesBlock(notes: conduct.notes)
+
+            SourceFooter(text: "FUENTE: Vía Clínica de Diabetes Mellitus tipo 2 para la APS — MINSAL / HEARTS-D")
         }
     }
 }
@@ -197,52 +276,57 @@ private struct CKDConductCard: View {
 
     var body: some View {
         ConductCard(title: "Módulo ERC — Vía Clínica MINSAL", icon: "drop.fill") {
-            VStack(alignment: .leading, spacing: 10) {
-
-                InfoRow(label: "Estadio VFGe", value: conduct.stageVFG)
-                InfoRow(label: "Estadio RAC", value: conduct.stageRAC)
-                HStack(alignment: .top) {
-                    Text("Riesgo de progresión").font(.footnote).foregroundStyle(.secondary)
-                        .frame(width: 140, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(conduct.progressionRisk).font(.footnote.weight(.semibold))
-                        Text("Color: \(conduct.progressionColorName)").font(.caption2).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-
-                if !conduct.isCKD {
-                    Text("Con los datos ingresados no se confirma ERC. Si no hay otros marcadores, repetir exámenes anualmente.")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .padding(8)
-                        .background(Color(.tertiarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
-
-                Divider()
-                Text("Metas (ERC 1-3, tratar en APS)").font(.subheadline.weight(.semibold))
-                ForEach(conduct.goals, id: \.self) { goal in
-                    BulletRow(text: goal)
-                }
-
-                Divider()
-                Text("Tratamiento").font(.subheadline.weight(.semibold))
-                BulletRow(text: conduct.baseTreatment, color: .blue)
-                ForEach(conduct.comorbidityTreatment, id: \.self) { line in
-                    BulletRow(text: line)
-                }
-
-                Divider()
-                InfoRow(label: "Seguimiento", value: conduct.followUp)
-
-                CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
-                CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
-                CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
-
-                NotesBlock(notes: conduct.notes)
-
-                SourceFooter(text: "FUENTE: Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES")
+            if !conduct.isCKD {
+                // No cumple criterios de ERC → solo la alerta prominente con el estadiaje
+                // como contexto, sin metas ni tratamiento específico.
+                CriteriaNotMetBanner(
+                    title: "No cumple criterios de ERC",
+                    message: "Con los datos ingresados no se confirma ERC (VFGe ≥60 y RAC <30). Si no hay otros marcadores, no se considera ERC; repetir exámenes anualmente.",
+                    detail: ["VFGe: \(conduct.stageVFG)", "RAC: \(conduct.stageRAC)"]
+                )
+            } else {
+                applicableBody
             }
+        }
+    }
+
+    private var applicableBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            InfoRow(label: "Estadio VFGe", value: conduct.stageVFG)
+            InfoRow(label: "Estadio RAC", value: conduct.stageRAC)
+            HStack(alignment: .top) {
+                Text("Riesgo de progresión").font(.footnote).foregroundStyle(.secondary)
+                    .frame(width: 140, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(conduct.progressionRisk).font(.footnote.weight(.semibold))
+                    Text("Color: \(conduct.progressionColorName)").font(.caption2).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+
+            Divider()
+            Text("Metas (ERC 1-3, tratar en APS)").font(.subheadline.weight(.semibold))
+            ForEach(conduct.goals, id: \.self) { goal in
+                BulletRow(text: goal)
+            }
+
+            Divider()
+            Text("Tratamiento").font(.subheadline.weight(.semibold))
+            BulletRow(text: conduct.baseTreatment, color: .blue)
+            ForEach(conduct.comorbidityTreatment, id: \.self) { line in
+                BulletRow(text: line)
+            }
+
+            Divider()
+            InfoRow(label: "Seguimiento", value: conduct.followUp)
+
+            CollapsibleList(title: "Derivación a especialista", items: conduct.referralSpecialist, color: .orange)
+            CollapsibleList(title: "Derivación inmediata a urgencia", items: conduct.referralImmediate, color: .red)
+            CollapsibleList(title: "Estilo de vida y vacunación", items: conduct.lifestyle + conduct.vaccinations, color: .primary)
+
+            NotesBlock(notes: conduct.notes)
+
+            SourceFooter(text: "FUENTE: Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES")
         }
     }
 }

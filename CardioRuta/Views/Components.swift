@@ -6,7 +6,7 @@ import SwiftUI
 struct ConductCard<Content: View>: View {
     let title: String
     let icon: String
-    let content: () -> Content
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -99,6 +99,29 @@ struct ExclusionBanner: View {
         }
         .padding(8)
         .background(Color.red.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Banner prominente para cuando una vía clínica no cumple criterios (no es una exclusión,
+/// sino que el paciente no califica para esa vía). Tono ámbar, con detalle opcional de contexto.
+struct CriteriaNotMetBanner: View {
+    let title: String
+    let message: String
+    var detail: [String] = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+            Text(message).font(.caption).foregroundStyle(.secondary)
+            if !detail.isEmpty {
+                Divider()
+                ForEach(detail, id: \.self) { BulletRow(text: $0, color: .orange) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color.orange.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
