@@ -147,7 +147,7 @@ struct AboutView: View {
     private var reportURL: URL? {
         var components = URLComponents()
         components.scheme = "mailto"
-        components.path = "contacto@cardioruta.app"
+        components.path = "consultas.alvaraya@icloud.com"
         components.queryItems = [
             URLQueryItem(name: "subject", value: "Reporte CardioRuta v\(appVersion)")
         ]
