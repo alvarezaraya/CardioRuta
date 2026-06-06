@@ -163,7 +163,7 @@ private extension View {
     @ViewBuilder
     func liquidGlassCircle() -> some View {
         if #available(iOS 26.0, *) {
-            self.glassEffect(.regular.interactive(), in: .circle)
+            self.glassEffect(.clear.interactive(), in: .circle)
         } else {
             self
                 .background(.ultraThinMaterial, in: Circle())
