@@ -58,6 +58,37 @@ struct AboutView: View {
                     Text("La app implementa exclusivamente las tres vías clínicas chilenas vigentes y la Orientación Técnica PSCV 2017 (que incluye las tablas de Framingham-Chile del Anexo 9), junto con la calculadora HEARTS/OPS. No incorpora guías de manejo extranjeras (ESC/EAS, ADA, etc.).")
                 }
 
+                // MARK: Fuentes y referencias (enlaces directos a los documentos oficiales)
+                Section {
+                    ForEach(ClinicalSource.all) { source in
+                        Link(destination: source.url) {
+                            HStack(alignment: .top, spacing: 12) {
+                                Image(systemName: "doc.text.fill")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.blue)
+                                    .frame(width: 24)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(source.citation)
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                        .multilineTextAlignment(.leading)
+                                    Text(source.publisher)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Fuentes y referencias")
+                } footer: {
+                    Text("Toca cualquier fuente para abrir el documento oficial de MINSAL u OPS/OMS en el navegador. Cada recomendación de la app cita su documento de origen.")
+                }
+
                 // MARK: Versión
                 Section {
                     LabeledContent("Versión de la app", value: appVersion)

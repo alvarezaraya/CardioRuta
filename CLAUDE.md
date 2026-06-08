@@ -65,6 +65,10 @@ Separación estricta **datos clínicos → motor → vista**, con tres capas:
   - `RiskResult.swift`: salida de `RiskCalculator` (`category` es opcional: `nil` = no
     estratificado). `Conduct.swift`: las tres conductas (`HTAConduct`, `DiabetesConduct`,
     `CKDConduct`) más `TreatmentStep` (un escalón de algoritmo, compartido por HTA y DM2).
+  - `ClinicalSource.swift`: catálogo único de las fuentes oficiales (PSCV, HTA, DM2, ERC,
+    HEARTS/OPS) con su cita y la **URL pública canónica** del documento. Cada `SourceFooter`
+    y la sección "Fuentes y referencias" de `AboutView` enlazan aquí → las citas son
+    **navegables** (requisito App Store, directriz 1.4.1). Único punto donde cambiar una URL.
 
 - `Engine/` — un singleton por módulo, toda la lógica clínica vive aquí.
   - `RiskCalculator.swift`: **pesquisa prioritaria**. Detecta condiciones que por sí solas
@@ -125,8 +129,10 @@ cuando no aplica (p. ej. DM2 si el paciente no es diabético) y la tarjeta no se
 
 - Español de Chile en toda la UI y comentarios clínicos.
 - Entrada de la app: `CardioRutaApp.swift` (struct `@main` `CardioRutaApp`) → `HomeView`
-  (SwiftUI puro, sin SwiftData).
+  (SwiftUI puro, sin SwiftData). Al primer inicio se presenta `ProfessionalGateView`
+  (confirmación de uso profesional, directriz App Store 1.4.1); la aceptación se guarda en
+  `@AppStorage("professionalUseAccepted")` — único dato persistido, un booleano no identificable.
 - Disclaimer obligatorio visible: herramienta de apoyo, no reemplaza el juicio clínico.
 - Memoria del proyecto (contexto persistente entre sesiones) en
-  `~/.claude/projects/-Users-felipealvarez-Downloads-CardioRuta/memory/`.
+  `~/.claude/projects/-Users-felipealvarez-Documents-CardioRuta/memory/`.
 - Commits en español; co-autoría de Claude al final del mensaje.

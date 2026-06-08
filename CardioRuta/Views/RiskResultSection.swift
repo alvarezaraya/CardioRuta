@@ -92,6 +92,8 @@ struct RiskResultSection: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
+
+            SourceFooter(source: .pscv)
         }
         .frame(maxWidth: .infinity)
         .padding()

@@ -358,10 +358,15 @@ struct HEARTSCalculatorView: View {
     }
 
     private var sourceFooterView: some View {
-        Text("Tablas WHO/ISH 2019 · Región Sur de las Américas (Chile) · PAHO/OPS HEARTS.\nMetas: OT PSCV MINSAL 2017.")
-            .font(.system(size: 9))
-            .foregroundStyle(.tertiary)
-            .multilineTextAlignment(.center)
+        VStack(spacing: 6) {
+            Text("Tablas WHO/ISH 2019 · Región Sur de las Américas (Chile). Metas de PA/LDL según OT PSCV MINSAL 2017.")
+                .font(.system(size: 9))
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+            SourceFooter(source: .hearts)
+            SourceFooter(source: .pscv)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Barra de riesgo
