@@ -152,10 +152,23 @@ struct NotesBlock: View {
     }
 }
 
-/// Pie de tarjeta con la cita de la fuente clínica.
+/// Pie de tarjeta con la cita de la fuente clínica, NAVEGABLE: enlaza al documento
+/// oficial de MINSAL/OPS que respalda la conducta (requisito App Store, directriz 1.4.1).
 struct SourceFooter: View {
-    let text: String
+    let source: ClinicalSource
     var body: some View {
-        Text(text).font(.system(size: 9)).foregroundStyle(.tertiary).padding(.top, 4)
+        Link(destination: source.url) {
+            HStack(alignment: .top, spacing: 4) {
+                Image(systemName: "doc.text.magnifyingglass")
+                Text("FUENTE: \(source.citation)")
+                    .underline()
+                    .multilineTextAlignment(.leading)
+                Image(systemName: "arrow.up.right")
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(.tertiary)
+            .padding(.top, 4)
+        }
+        .accessibilityHint("Abre el documento oficial en el navegador")
     }
 }

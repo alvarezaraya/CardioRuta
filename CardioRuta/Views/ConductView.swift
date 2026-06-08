@@ -228,7 +228,7 @@ private struct HTAConductCard: View {
 
             NotesBlock(notes: conduct.notes)
 
-            SourceFooter(text: "FUENTE: Vía Clínica de Hipertensión Arterial — MINSAL / HEARTS Chile (RCV según OT PSCV 2017)")
+            SourceFooter(source: .hta)
         }
     }
 }
@@ -282,7 +282,7 @@ private struct DiabetesConductCard: View {
 
             NotesBlock(notes: conduct.notes)
 
-            SourceFooter(text: "FUENTE: Vía Clínica de Diabetes Mellitus tipo 2 para la APS — MINSAL / HEARTS-D")
+            SourceFooter(source: .dm2)
         }
     }
 }
@@ -344,7 +344,7 @@ private struct CKDConductCard: View {
 
             NotesBlock(notes: conduct.notes)
 
-            SourceFooter(text: "FUENTE: Vía Clínica de Enfermedad Renal Crónica (ERC) — MINSAL / HEARTS / GES")
+            SourceFooter(source: .erc)
         }
     }
 }
