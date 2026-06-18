@@ -74,6 +74,17 @@ extension ClinicalSource {
         urlString: "https://www.paho.org/es/hearts-americas"
     )
 
+    /// Consenso de Expertos 2026 — modelo de RCV en 4 categorías (estimación por modelo OMS).
+    // NOTA: el Resumen Ejecutivo 2026 aún no tiene URL pública estable indexada; se enlaza a la
+    // página oficial del PSCV en RedCrónicas (donde se aloja). Reemplazar por la URL del PDF
+    // cuando se publique — este es el único punto de cambio.
+    static let consenso2026 = ClinicalSource(
+        id: "consenso2026",
+        citation: "Consenso de Expertos: Enfoque de Riesgo para la Prevención de Enfermedades Cardiovasculares y Cerebrovasculares 2026 (Resumen Ejecutivo) — MINSAL.",
+        publisher: "MINSAL · Depto. de Enfermedades No Transmisibles (2026)",
+        urlString: "https://redcronicas.minsal.cl/programa-de-salud-cardiovascular/"
+    )
+
     /// Catálogo completo para la sección "Fuentes y referencias".
-    static let all: [ClinicalSource] = [pscv, hta, dm2, erc, hearts]
+    static let all: [ClinicalSource] = [pscv, hta, dm2, erc, hearts, consenso2026]
 }

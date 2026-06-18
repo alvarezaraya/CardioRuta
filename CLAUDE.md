@@ -16,11 +16,14 @@ Región de Antofagasta).
 **Nada de valores "de memoria".** Cada fármaco, dosis, meta, corte y criterio debe provenir
 literalmente de un documento oficial chileno, y el código lo marca con un comentario
 `// FUENTE: <documento>`. Las únicas fuentes admitidas son: las tres vías clínicas (HTA, DM2,
-ERC), las tablas de **Framingham-Chile del Anexo 9 de la OT PSCV 2017** y la **calculadora
-HEARTS/OPS** (tablas WHO/ISH 2019 de la región Sur de las Américas). No se incorpora ninguna
-guía extranjera fuera de esas tablas oficiales (ESC/EAS, ADA, etc.) ni fármacos fuera de los
-que nombra cada vía. Si una vía dice "meta individualizada", no inventar una cifra (p. ej. la
-meta de HbA1c en DM2 es "individualizada", **no** `<7%`).
+ERC), las tablas de **Framingham-Chile del Anexo 9 de la OT PSCV 2017**, la **calculadora
+HEARTS/OPS** (tablas WHO/ISH 2019 de la región Sur de las Américas) y el **Consenso de Expertos
+2026** (MINSAL, Depto. de Enfermedades No Transmisibles — Resumen Ejecutivo; alimenta el modo
+opcional "Consenso 2026", ver más abajo). No se incorpora ninguna guía extranjera fuera de esas
+fuentes oficiales (ESC/EAS, ADA, etc.) ni fármacos fuera de los que nombra cada vía. Si una vía
+dice "meta individualizada", no inventar una cifra (p. ej. la meta de HbA1c en DM2 de la vía
+clínica es "individualizada", **no** `<7%`; las metas del Paso 4 del Consenso 2026 son una fuente
+distinta y deben citarse literalmente de ese documento, no asumirse de guías ESC/EAS).
 
 Los PDFs/fuentes viven fuera del repo, en las carpetas Downloads del autor
 (`clinica-hipertension-chile.pdf`, `clinica-diabetes-mellitus-tipo-2-chile.pdf`,
@@ -131,7 +134,9 @@ cuando no aplica (p. ej. DM2 si el paciente no es diabético) y la tarjeta no se
 - Entrada de la app: `CardioRutaApp.swift` (struct `@main` `CardioRutaApp`) → `HomeView`
   (SwiftUI puro, sin SwiftData). Al primer inicio se presenta `ProfessionalGateView`
   (confirmación de uso profesional, directriz App Store 1.4.1); la aceptación se guarda en
-  `@AppStorage("professionalUseAccepted")` — único dato persistido, un booleano no identificable.
+  `@AppStorage("professionalUseAccepted")`. Solo se persisten dos booleanos no identificables:
+  ese y `@AppStorage("consensus2026Enabled")` (toggle del modo "Consenso 2026" en `AboutView`,
+  leído por `InputFlowView` y `RiskResultSection`). Ningún dato de paciente se persiste.
 - Disclaimer obligatorio visible: herramienta de apoyo, no reemplaza el juicio clínico.
 - Memoria del proyecto (contexto persistente entre sesiones) en
   `~/.claude/projects/-Users-felipealvarez-Documents-CardioRuta/memory/`.

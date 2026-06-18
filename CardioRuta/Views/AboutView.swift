@@ -3,6 +3,11 @@ import SwiftUI
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
 
+    /// Modo de cálculo de RCV. Off = marco PSCV 2017 (Framingham-Chile, 3 niveles, comportamiento
+    /// histórico). On = Consenso de Expertos 2026 (modelo OMS con laboratorio, 4 categorías y metas
+    /// del Paso 4). Persistido como único punto de verdad que leen InputFlowView y RiskResultSection.
+    @AppStorage("consensus2026Enabled") private var consensus2026Enabled = false
+
     var body: some View {
         NavigationStack {
             List {
@@ -20,6 +25,29 @@ struct AboutView: View {
                         .font(.footnote)
                 } header: {
                     Text("Acerca de la app")
+                }
+
+                // MARK: Método de cálculo de RCV
+                Section {
+                    Toggle(isOn: $consensus2026Enabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Usar Consenso de Expertos 2026")
+                                .font(.subheadline.weight(.medium))
+                            Text("RCV en 4 categorías (Bajo/Moderado/Alto/Muy alto), estimación por el modelo OMS con laboratorio y metas del Paso 4.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Link(destination: ClinicalSource.consenso2026.url) {
+                        Label("Ver el documento del Consenso 2026", systemImage: "doc.text.fill")
+                            .font(.footnote.weight(.medium))
+                    }
+                } header: {
+                    Text("Método de cálculo de RCV")
+                } footer: {
+                    Text(consensus2026Enabled
+                         ? "Activo: la evaluación PSCV usa el Consenso de Expertos 2026 (4 categorías y metas del Paso 4). Las vías clínicas HTA/DM2/ERC no cambian."
+                         : "Desactivado: la evaluación usa el marco PSCV 2017 (tablas de Framingham-Chile, 3 niveles).")
                 }
 
                 // MARK: Fuentes clínicas
@@ -50,6 +78,13 @@ struct AboutView: View {
                         tint: .teal,
                         title: "Enfermedad Renal Crónica",
                         detail: "Vía Clínica de ERC (MINSAL / HEARTS / GES). Estratificación VFGe×RAC (mapa KDIGO), tratamiento base Losartán 50 + Atorvastatina 40, seguimiento y derivación.",
+                        reliability: .faithful
+                    )
+                    SourceCard(
+                        icon: "slider.horizontal.3",
+                        tint: .pink,
+                        title: "Consenso de Expertos 2026 (opcional)",
+                        detail: "Modo activable: RCV en 4 categorías (Bajo/Moderado/Alto/Muy alto), pesquisa del Paso 1, estimación por el modelo OMS con laboratorio y metas del Paso 4. Se activa en «Método de cálculo de RCV».",
                         reliability: .faithful
                     )
                 } header: {

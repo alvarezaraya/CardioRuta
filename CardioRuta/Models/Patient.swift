@@ -51,4 +51,8 @@ struct Patient {
     // MARK: Módulo DM2
     var hba1c: Double? = nil          // % (>10% → columna C)
     var hasWeightLossOrSymptoms: Bool = false // Baja de peso no intencionada y/o síntomas → columna C
+
+    // MARK: Consenso 2026 (Paso 1: separa Muy Alto de Alto) — solo alimentan el modo Consenso 2026
+    var hasHypertensionDx: Bool = false      // Diagnóstico de HTA — factor de riesgo mayor para la dislipidemia severa // FUENTE: Consenso 2026, Paso 1 (nota 3)
+    var hasDMTargetOrganDamage: Bool = false // DM con daño a órgano blanco (retinopatía/neuropatía o riesgo de ulceración ≥ moderado) → DM de muy alto riesgo // FUENTE: Consenso 2026, Paso 1 (nota 5)
 }

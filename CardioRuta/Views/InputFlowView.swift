@@ -19,16 +19,26 @@ struct InputFlowView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var patient = Patient()
 
-    /// ¿Hay alguna condición de riesgo alto automático? Se deriva del motor (única fuente de
-    /// verdad), en vez de reduplicar la lista de condiciones en la vista.
+    /// Método de cálculo de RCV (toggle en AboutView). Gobierna la pesquisa (3 niveles PSCV vs.
+    /// muy alto/alto del Consenso 2026) y qué campos del Paso 1 se muestran.
+    @AppStorage("consensus2026Enabled") private var consensus2026Enabled = false
+
+    /// ¿Hay alguna condición de riesgo alto automático? Se deriva del motor activo (única fuente
+    /// de verdad), en vez de reduplicar la lista de condiciones en la vista.
     private var autoHighActive: Bool {
-        RiskCalculator.shared.calculate(patient: patient).isAutoHigh
+        consensus2026Enabled
+            ? Consensus2026Calculator.shared.evaluate(patient: patient).isAutoHigh
+            : RiskCalculator.shared.calculate(patient: patient).isAutoHigh
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    if consensus2026Enabled {
+                        InfoBanner(text: "Modo Consenso de Expertos 2026 activo: RCV en 4 categorías (modelo OMS con laboratorio) y metas del Paso 4. Cámbialo en «Acerca de».")
+                    }
+
                     // "Datos del paciente" (sexo y edad) encabeza siempre la vista.
                     sectionCard { datosPaciente }
                     sectionCard { stepPesquisa }
@@ -106,7 +116,13 @@ struct InputFlowView: View {
             cribadoToggle("HTA refractaria", "≥3 fármacos incl. diurético, sin lograr meta", isOn: $patient.isRefractoryHTN)
             // Col-LDL >190 mg/dL — criterio independiente de alto riesgo (OT PSCV 2017, Anexo 9).
             // Solo interesa si supera el umbral, no el valor exacto → toggle directo del indicador.
-            cribadoToggle("Dislipidemia severa", "Col-LDL >190 mg/dL", isOn: $patient.hasSevereDyslipidemia)
+            cribadoToggle("Dislipidemia severa", "Col-LDL ≥190 mg/dL", isOn: $patient.hasSevereDyslipidemia)
+
+            // Consenso 2026: la HTA es un "factor de riesgo mayor" que, junto con la dislipidemia
+            // severa, eleva la categoría a muy alto (Paso 1, nota 3). Solo se muestra en ese modo.
+            if consensus2026Enabled {
+                cribadoToggle("Diagnóstico de Hipertensión Arterial", "Factor de riesgo mayor (Consenso 2026, Paso 1)", isOn: $patient.hasHypertensionDx)
+            }
         }
     }
 
@@ -179,14 +195,18 @@ struct InputFlowView: View {
                 }
             }
 
-            Toggle("Ajustar por HDL", isOn: Binding(
-                get: { patient.hdlCholesterol != nil },
-                set: { patient.hdlCholesterol = $0 ? 50 : nil }
-            )).font(.subheadline)
-            if let hdl = patient.hdlCholesterol {
-                LabeledRow(label: "Col-HDL: \(Int(hdl)) mg/dL") {
-                    Slider(value: Binding(get: { hdl }, set: { patient.hdlCholesterol = $0 }),
-                           in: 20...90, step: 1)
+            // El ajuste por HDL solo aplica a las tablas de Framingham-Chile (Anexo 9); el modelo
+            // OMS con laboratorio del Consenso 2026 no usa HDL, por eso se oculta en ese modo.
+            if !consensus2026Enabled {
+                Toggle("Ajustar por HDL", isOn: Binding(
+                    get: { patient.hdlCholesterol != nil },
+                    set: { patient.hdlCholesterol = $0 ? 50 : nil }
+                )).font(.subheadline)
+                if let hdl = patient.hdlCholesterol {
+                    LabeledRow(label: "Col-HDL: \(Int(hdl)) mg/dL") {
+                        Slider(value: Binding(get: { hdl }, set: { patient.hdlCholesterol = $0 }),
+                               in: 20...90, step: 1)
+                    }
                 }
             }
 
@@ -264,6 +284,13 @@ struct InputFlowView: View {
         if patient.hasDiabetes {
             Divider()
             Text("Datos para módulo DM2").font(.subheadline.weight(.semibold))
+
+            // Consenso 2026: la DM con daño a órgano blanco es de MUY ALTO riesgo; sin daño, ALTO
+            // (Paso 1, nota 5). Solo se muestra en ese modo.
+            if consensus2026Enabled {
+                cribadoToggle("DM con daño a órgano blanco", "Retinopatía/neuropatía o riesgo de ulceración ≥ moderado → muy alto RCV (Consenso 2026)", isOn: $patient.hasDMTargetOrganDamage)
+            }
+
             Toggle("Sintomática con baja de peso no intencionada", isOn: $patient.hasWeightLossOrSymptoms)
                 .font(.subheadline)
             Text("Baja de peso y/o HbA1c >10% → columna C (Insulina basal + MET).")
